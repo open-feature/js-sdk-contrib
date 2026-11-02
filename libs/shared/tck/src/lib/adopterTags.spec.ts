@@ -120,8 +120,8 @@ describe("an adopter's tag selection", () => {
     expect(canonical.length).toBeGreaterThan(0);
 
     const features: TckFeature[] = [
-      ...canonical.map((parsed) => ({ uri: parsed.title, parsed, canonical: true })),
-      { uri: 'extensions/vendor.feature', parsed: extension, canonical: false },
+      ...canonical.map((parsed) => ({ uri: parsed.title, parsed, source: '', canonical: true })),
+      { uri: 'extensions/vendor.feature', parsed: extension, source: extensionText, canonical: false },
     ];
 
     const plans = planFeatures(features, declared, resolveAdopterTags({ includeTags: ['@nothing-carries-this'] }));

@@ -21,6 +21,13 @@ import { CANONICAL_PREFIX, featureFiles, featureUri, resolveExtensionFeatures } 
 import { droppedTags } from './featureChecks';
 import type { TckOptions } from './options';
 import { eventTimeout, readyTimeout, resolveCapabilities } from './options';
+import {
+  conformanceReport,
+  conformanceResults,
+  removeConformanceReport,
+  reportDirectory,
+  writeConformanceReport,
+} from './report';
 import { resolveBackendType } from './control';
 import { endScenario } from './registration';
 import type { PlannedScenario, RunRecord } from './scenarioRunner';
@@ -47,6 +54,8 @@ export interface TckFeature {
   /** Prefix and path, `gherkin/errors.feature` or `extensions/vendor.feature`; see Appendix F. */
   uri: string;
   parsed: ReturnType<typeof loadFeature>;
+  /** The text of the file, which a conformance report carries. */
+  source: string;
   /**
    * Whether this file is part of the canonical conformance set; false for one an adopter supplied
    * through {@link TckOptions.extensionFeatures}. The distinction keeps an extension out of anything
@@ -66,20 +75,21 @@ export function loadTckFeatures(tagFilter: string | undefined): TckFeature[] {
 
   return featureFiles(dir).map((path) => {
     const uri = featureUri(CANONICAL_PREFIX, dir, path);
-    return { uri, parsed: load(path, uri, tagFilter), canonical: true };
+    return { uri, ...load(path, uri, tagFilter), canonical: true };
   });
 }
 
 /** Parses one feature file, refusing what jest-cucumber would silently drop from it. */
-function load(path: string, uri: string, tagFilter: string | undefined): ReturnType<typeof loadFeature> {
-  const dropped = droppedTags(readFileSync(path, 'utf8'));
+function load(path: string, uri: string, tagFilter: string | undefined): Pick<TckFeature, 'parsed' | 'source'> {
+  const source = readFileSync(path, 'utf8');
+  const dropped = droppedTags(source);
   if (dropped.length) {
     throw new Error(
       `tck: ${uri} has tags that jest-cucumber drops (${dropped.join(', ')}), so they would gate nothing. It ` +
         `drops, for example, those of a Rule. Put them where a scenario carries them, or remove them.`,
     );
   }
-  return loadFeature(path, { tagFilter });
+  return { parsed: loadFeature(path, { tagFilter }), source };
 }
 
 /**
@@ -114,7 +124,7 @@ export function loadExtensionFeatures(
   };
 
   return attempt('extensionFeatures', () => resolveExtensionFeatures(paths, resolveAssetDir('features'))).flatMap(
-    ({ uri, path }) => attempt(uri, () => [{ uri, parsed: load(path, uri, tagFilter), canonical: false }]),
+    ({ uri, path }) => attempt(uri, () => [{ uri, ...load(path, uri, tagFilter), canonical: false }]),
   );
 }
 
@@ -201,6 +211,13 @@ export { CANONICAL_FLAGS_PATH, CONTROL_API_PATH } from './assets';
  * {@link clientUnderTest}, so a second call is refused.
  */
 export function runProviderTck(options: TckOptions): void {
+  // First, so that no way this run can end leaves an earlier run's report where this one's would be.
+  const reportDir = reportDirectory();
+  if (reportDir) {
+    removeConformanceReport(reportDir, options.name);
+  }
+  const startedAt = Date.now();
+
   const { declared, undeclared, knownDeviations } = resolveCapabilities(options);
 
   // Checked here, with the capability declaration and before any feature is loaded, so a malformed
@@ -367,7 +384,7 @@ export function runProviderTck(options: TckOptions): void {
     );
   }
 
-  const record: RunRecord = { executed: new Set(), completed: new Set(), failures: new Map() };
+  const record: RunRecord = { executed: new Set(), completed: new Set(), failures: new Map(), times: new Map() };
   features.forEach(({ parsed }, position) => {
     parsed.options.runner = scenarioRunner(parsed.title, plans[position], record, !features[position].canonical);
   });
@@ -496,6 +513,9 @@ export function runProviderTck(options: TckOptions): void {
       backendFailure: backendStart.failure,
     });
 
+    const outdated = outdatedDeviations(knownDeviations, placed, record, hookFailures);
+    const ran = placed.some(({ scenario }) => record.executed.has(scenario));
+
     // eslint-disable-next-line no-console
     console.log(
       describeRun({
@@ -503,14 +523,55 @@ export function runProviderTck(options: TckOptions): void {
         backendType: resolveBackendType(options.control),
         claimed: declared,
         knownDeviations,
-        outdated: outdatedDeviations(knownDeviations, placed, record, hookFailures),
+        outdated,
         own,
         ownFailures,
         verdict,
-        ran: placed.some(({ scenario }) => record.executed.has(scenario)),
+        ran,
         record,
       }),
     );
+
+    // Before the run is failed below: a run with a failed scenario gets a report, and a partial run
+    // or one with no result does not.
+    const unexecuted = unexecutedScenarios(canonical, record.executed);
+    if (reportDir && ran && !unexecuted.length && backendStart.failure === undefined) {
+      const results = conformanceResults({
+        features: features.map(({ uri, source }, position) => ({ uri, source, scenarios: plans[position] })),
+        record,
+        verdict,
+        startedAt,
+      });
+      const written = writeConformanceReport(
+        reportDir,
+        options.name,
+        conformanceReport({
+          suiteName: options.name,
+          control: options.control,
+          providerName: state.providerName,
+          claimed: declared,
+          knownDeviations: knownDeviations.filter((deviation) => !outdated.includes(deviation)),
+          verdict,
+          hasOwnTests: asList(options.extensionFeatures).length + asList(options.extensionSteps).length > 0,
+        }),
+        results.ndjson,
+      );
+      const counts = Object.entries(results.statusCounts)
+        .sort()
+        .map(([status, count]) => `${status} ${count}`)
+        .join(', ');
+      // eslint-disable-next-line no-console
+      console.log(
+        `tck [${options.name}]: conformance report written to ${written.report}, ` +
+          `results to ${written.results} (${counts})`,
+      );
+    } else if (reportDir) {
+      // eslint-disable-next-line no-console
+      console.log(
+        `tck [${options.name}]: no conformance report, ` +
+          (ran ? 'the run being partial or the backend not started' : 'there being no result'),
+      );
+    }
 
     // A failed scenario fails its own test, but not everything a result holds against the run has a
     // test that shows it: a scenario left out, a hook, the test of a broken file that a filter drops.
@@ -524,7 +585,6 @@ export function runProviderTck(options: TckOptions): void {
     }
 
     const why: string[] = [];
-    const unexecuted = unexecutedScenarios(canonical, record.executed);
     if (unexecuted.length) {
       const expected = canonical.filter((scenario) => !scenario.missing.length).length;
       why.push(

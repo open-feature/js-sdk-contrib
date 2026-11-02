@@ -94,6 +94,8 @@ export interface RunRecord {
   completed: Set<PlannedScenario>;
   /** The scenarios that failed in any attempt, with what they threw first. */
   failures: Map<PlannedScenario, unknown>;
+  /** When each body started and finished, in milliseconds since the epoch, for the report. */
+  times?: Map<PlannedScenario, { start: number; end?: number }>;
   /** The scenario whose body ran last, for the hooks that follow it. */
   current?: PlannedScenario;
   /** Whether the feature being run is the adopter's own, for a hook that runs before any body. */
@@ -202,12 +204,16 @@ export function scenarioRunner(
         if (record) {
           record.current = scenario;
         }
+        const times: { start: number; end?: number } = { start: Date.now() };
+        record?.times?.set(scenario, times);
         try {
           await action();
           record?.completed.add(scenario);
         } catch (error) {
           record?.failures.set(scenario, error);
           throw error;
+        } finally {
+          times.end = Date.now();
         }
       },
       timeout,
@@ -269,6 +275,11 @@ export function unexecutedScenarios(
  * a scenario that cannot be bound are not skips, and do not reach here.
  */
 export function skipDisplayName(scenario: PlannedScenario): string {
+  return `${scenario.title} — SKIPPED: ${skipReason(scenario)}`;
+}
+
+/** Why a skipped scenario is skipped, in the words the run's output and a conformance report share. */
+export function skipReason(scenario: PlannedScenario): string {
   const undeclared = scenario.missing.filter((capability) => !isInexpressible(capability));
   const inexpressible = scenario.missing.filter(isInexpressible);
 
@@ -286,11 +297,7 @@ export function skipDisplayName(scenario: PlannedScenario): string {
     }
   }
 
-  if (!reasons.length) {
-    // jest-cucumber also skips a scenario whose steps are pending; this suite has none, so reaching
-    // here means something skipped a scenario the TCK expected to run.
-    return `${scenario.title} — SKIPPED: for a reason the TCK did not ask for`;
-  }
-
-  return `${scenario.title} — SKIPPED: ${reasons.join('; ')}`;
+  // jest-cucumber also skips a scenario whose steps are pending; this suite has none, so reaching
+  // here with no reason means something skipped a scenario the TCK expected to run.
+  return reasons.join('; ') || 'for a reason the TCK did not ask for';
 }

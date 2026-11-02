@@ -7,7 +7,7 @@ import { runProviderTck } from '../../src/lib/runProviderTck';
 /**
  * The reference in-memory suite, claiming what the run that starts it asks for, `TCK_CLAIMS`.
  * `TCK_FAULT` breaks the provider: `value` answers every boolean wrongly, `variant` drops the
- * variant. `TCK_DEVIATION` names what to record a known deviation for: a capability tag, or the title
+ * variant, `unknown` answers a string flag it does not have with a value of its own. `TCK_DEVIATION` names what to record a known deviation for: a capability tag, or the title
  * of a basic scenario.
  */
 const control = new InProcessControl();
@@ -27,6 +27,9 @@ runProviderTck({
       }
       return fault === 'variant' ? { ...details, variant: undefined } : details;
     };
+    const resolveString = provider.resolveStringEvaluation.bind(provider);
+    provider.resolveStringEvaluation = async (...args) =>
+      fault === 'unknown' && args[0] === 'missing-flag' ? { value: 'made up' } : resolveString(...args);
     return provider;
   },
   capabilities: (process.env['TCK_CLAIMS'] ?? '').split(' ').filter(Boolean) as Capability[],
