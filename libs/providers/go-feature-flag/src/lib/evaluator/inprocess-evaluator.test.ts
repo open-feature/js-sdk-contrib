@@ -3,6 +3,7 @@ import type { GoFeatureFlagApi } from '../service/api';
 import type { GoFeatureFlagProviderOptions } from '../go-feature-flag-provider-options';
 import {
   FlagNotFoundError,
+  GeneralError,
   type Logger,
   OpenFeatureEventEmitter,
   ParseError,
@@ -565,6 +566,71 @@ describe('InProcessEvaluator', () => {
 
     it('should not build a fallback evaluator until one is needed', () => {
       expect((evaluator as unknown as { fallbackEvaluator?: unknown }).fallbackEvaluator).toBeUndefined();
+    });
+
+    describe('with disableRemoteFallback', () => {
+      let local: InProcessEvaluator;
+
+      beforeEach(async () => {
+        local = new InProcessEvaluator(
+          { ...mockOptions, disableRemoteFallback: true },
+          mockApi,
+          new OpenFeatureEventEmitter(),
+          mockLogger,
+        );
+        await local.initialize();
+      });
+
+      afterEach(async () => {
+        await local.dispose();
+      });
+
+      /** Makes the engine of the evaluator under test return a raw error code. */
+      const localEngineReturns = (errorCode: string) => {
+        (local as unknown as { evaluationEngine: { evaluate: jest.Mock } }).evaluationEngine.evaluate = jest
+          .fn()
+          .mockResolvedValue({ value: null, reason: 'ERROR', errorCode, errorDetails: 'engine said no' });
+      };
+
+      it.each([
+        ['PARSE_ERROR', ParseError],
+        ['GENERAL', GeneralError],
+      ])('should return the engine error %s without building a remote evaluator', async (code, errorType) => {
+        localEngineReturns(code);
+
+        await expect(local.evaluateBoolean('test-flag', false, { targetingKey: 'user-1' })).rejects.toThrow(errorType);
+
+        expect((local as unknown as { fallbackEvaluator?: unknown }).fallbackEvaluator).toBeUndefined();
+        expect(mockLogger.warn).not.toHaveBeenCalledWith(expect.stringContaining('falling back to remote'));
+      });
+
+      it('should not call the relay proxy when the real engine fails', async () => {
+        let deeplyNested: EvaluationContextValue = { leaf: true };
+        for (let level = 0; level < 200; level++) {
+          deeplyNested = { child: deeplyNested };
+        }
+
+        const { guarded, fetchImplementation } = realEngineEvaluator(
+          {
+            'guarded-flag': {
+              variations: { enable: true, disable: false },
+              defaultRule: { variation: 'disable' },
+            },
+          },
+          { disableRemoteFallback: true },
+        );
+
+        try {
+          await guarded.initialize();
+
+          await expect(
+            guarded.evaluateBoolean('guarded-flag', false, { targetingKey: 'random-key', deep: deeplyNested }),
+          ).rejects.toThrow(ParseError);
+          expect(fetchImplementation).not.toHaveBeenCalled();
+        } finally {
+          await guarded.dispose();
+        }
+      });
     });
   });
 

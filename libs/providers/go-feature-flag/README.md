@@ -91,6 +91,7 @@ const provider = new GoFeatureFlagProvider({
 | `headers`                     | `Record<string, string>` | `undefined`  | Extra headers on every relay-proxy request, in both modes                                                                                                                                               |
 | `dataCollectorBaseURL`        | `string`                 | `endpoint`   | Base URL for the data collector, when served separately from the relay proxy                                                                                                                            |
 | `evaluationFlagList`          | `string[]`               | all flags    | Restrict the retrieved configuration to these flags _(in-process mode only)_                                                                                                                            |
+| `disableRemoteFallback`       | `boolean`                | `false`      | Return in-process engine errors as is, instead of asking the relay proxy _(in-process mode only)_                                                                                                       |
 | `wasmBinaryPath`              | `string`                 | `undefined`  | Custom path to the WASM binary file _(in-process mode only)_.                                                                                                                                           |
 
 ### Authentication
@@ -136,6 +137,11 @@ error — the provider evaluates that single flag against the relay proxy instea
 error to the caller, using the same endpoint, credentials and timeout. Flags resolved this way carry
 `gofeatureflag_evaluated_remotely: true` in their metadata and are excluded from data collection, so
 the relay proxy records them once rather than twice.
+
+To keep every flag evaluation local, for example when flags are read inside a database transaction
+that must never wait on the network, set `disableRemoteFallback: true`. The engine's error is then
+returned as is, so the caller gets its default value with that error code, and no remote evaluator
+is built.
 
 ### Provider Events
 
