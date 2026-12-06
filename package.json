@@ -57,6 +57,7 @@
     "@azure/identity": "^4.14.1",
     "@bufbuild/buf": "^1.34.0",
     "@microsoft/feature-management": "^2.3.1",
+    "@microsoft/signalr": "^11.0.0",
     "@nx/devkit": "22.7.10",
     "@nx/eslint": "22.7.10",
     "@nx/eslint-plugin": "22.7.10",

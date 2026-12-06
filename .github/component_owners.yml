@@ -22,6 +22,8 @@ components:
   libs/providers/flagd-web:
     - beeme1mr
     - toddbaert
+  libs/providers/flagd-web-signalr:
+    - sbailleul
   libs/providers/go-feature-flag:
     - thomaspoignant
   libs/providers/go-feature-flag-web:
