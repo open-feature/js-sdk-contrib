@@ -204,7 +204,7 @@ export class OFREPWebProvider implements Provider {
 
       if (!loadedFromCache) {
         // Context change: re-fetch without SSE metadata
-        const result = await this._fetchFlags(newContext);
+        const result = await this._fetchFlags(newContext, revision);
         this._connectSseIfAvailable(result);
         const changeDetection = this._options.changeDetection ?? 'sse';
         if (!this._sseManager && this._pollingInterval > 0 && !this._pollingIntervalId && changeDetection !== 'none') {
@@ -226,8 +226,9 @@ export class OFREPWebProvider implements Provider {
         return;
       }
 
-      // cached flags belong to a different cache key; don't serve them
+      // different cache key or auth failure; don't serve cached flags
       this._flagCache = {};
+      this._etag = null;
       this._flagSetMetadataCache = undefined;
       this._isUsingCache = false;
       throw error;
