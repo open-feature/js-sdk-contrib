@@ -216,6 +216,50 @@ describe('flagdWebSignalRProvider', () => {
     expect(ready).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['an older success does not recover from a newer failure', 1, 1],
+    ['an older failure is ignored after a newer success', 0, 0],
+  ])('%s', async (_name, failing, staleCount) => {
+    const connection = new FakeConnection();
+    const provider = create(connection);
+    await provider.initialize();
+    const stale = jest.fn<void, []>();
+    const ready = jest.fn<void, []>();
+    provider.events.addHandler(ProviderEvents.Stale, stale);
+    provider.events.addHandler(ProviderEvents.Ready, ready);
+    const requests: { resolve: () => void; reject: () => void }[] = [];
+    const deferred = () =>
+      new Promise((resolve, reject) => {
+        requests.push({
+          resolve: () => resolve({ flags: {} }),
+          reject: () => reject(new Error('failed')),
+        });
+      });
+    connection.invoke.mockImplementationOnce(deferred).mockImplementationOnce(deferred);
+    connection.push('configuration_change');
+    connection.push('configuration_change');
+    // the second request always settles first
+    for (const index of [1, 0]) {
+      requests[index]?.[index === failing ? 'reject' : 'resolve']();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(stale).toHaveBeenCalledTimes(staleCount);
+    expect(ready).not.toHaveBeenCalled();
+  });
+
+  it('is not initialized before the context in effect is loaded', async () => {
+    const connection = new FakeConnection();
+    const provider = create(connection);
+    let changed: Promise<void> | undefined;
+    connection.invoke.mockImplementationOnce(() => {
+      changed = provider.onContextChange({}, { lang: 'fr' });
+      return Promise.resolve({ flags: {} });
+    });
+    await provider.initialize({});
+    expect(provider.resolveBooleanEvaluation('bool').value).toBe(true);
+    await changed;
+  });
+
   it('does not reconnect after close', async () => {
     const connection = new FakeConnection();
     const provider = create(connection);

@@ -50,7 +50,8 @@ export class FlagdWebSignalRProvider implements Provider {
   private fetchSequence = 0;
   private appliedSequence = 0;
   private closeCount = 0;
-  private refreshFailed = false;
+  /** Sequence of the latest failed refresh, 0 if there is nothing to recover from. */
+  private failedSequence = 0;
   private wakeUp?: () => void;
 
   constructor(options: FlagdSignalRProviderOptions, logger?: Logger, connection?: FlagHubConnection) {
@@ -155,14 +156,18 @@ export class FlagdWebSignalRProvider implements Provider {
   private async connectOnce(): Promise<void> {
     const closeCount = this.closeCount;
     await this.connection.start();
-    await this.fetchAll();
+    // not ready until the context in effect is loaded: it may change while fetching
+    let loaded = false;
+    while (!loaded && !this.closed) {
+      loaded = await this.fetchAll();
+    }
     if (this.closed) {
       await this.connection.stop();
     } else if (closeCount !== this.closeCount) {
       throw new Error('connection closed while connecting');
     } else {
       this.connected = true;
-      this.refreshFailed = false;
+      this.failedSequence = 0;
     }
   }
 
@@ -188,16 +193,23 @@ export class FlagdWebSignalRProvider implements Provider {
 
   private async onConfigurationChange(data?: ConfigurationChangeData): Promise<void> {
     let upToDate: boolean;
+    const fetch = this.fetchAll();
+    // fetchAll takes its sequence number before its first await
+    const sequence = this.fetchSequence;
     try {
-      upToDate = await this.fetchAll();
+      upToDate = await fetch;
     } catch (error) {
       this.logger?.error(`${FlagdWebSignalRProvider.name}: could not refresh flags, ${message(error)}`);
-      this.refreshFailed = true;
-      this.events.emit(ProviderEvents.Stale);
+      // not stale if a request started after this one already succeeded
+      if (sequence > this.appliedSequence) {
+        this.failedSequence = Math.max(this.failedSequence, sequence);
+        this.events.emit(ProviderEvents.Stale);
+      }
       return;
     }
-    if (upToDate && this.refreshFailed) {
-      this.refreshFailed = false;
+    // only a request started after the failed one can recover from it
+    if (upToDate && this.failedSequence && sequence > this.failedSequence) {
+      this.failedSequence = 0;
       this.events.emit(ProviderEvents.Ready);
     }
     const flagsChanged = data?.flags ? Object.keys(data.flags) : undefined;
