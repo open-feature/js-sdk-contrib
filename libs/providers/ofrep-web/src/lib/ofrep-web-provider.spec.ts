@@ -460,6 +460,31 @@ describe('OFREPWebProvider', () => {
     });
   });
 
+  it('ignores a poll failure for an outdated context', async () => {
+    let defaultUserCalls = 0;
+    server.use(
+      http.post('https://localhost:8080/ofrep/v1/evaluate/flags', async ({ request }) => {
+        const body = (await request.json()) as { context?: { targetingKey?: string } };
+        if (body.context?.targetingKey === defaultContext.targetingKey && defaultUserCalls++ > 0) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          return HttpResponse.error();
+        }
+        return HttpResponse.json({ flags: [{ key: 'bool-flag', value: true, reason: 'STATIC' }] });
+      }),
+    );
+    const providerName = expect.getState().currentTestName || 'test-provider';
+    const provider = new OFREPWebProvider({ baseUrl: endpointBaseURL, cacheMode: 'disabled', pollInterval: 20 });
+    await OpenFeature.setContext(defaultContext);
+    await OpenFeature.setProviderAndWait(providerName, provider);
+    const client = OpenFeature.getClient(providerName);
+
+    await new Promise((resolve) => setTimeout(resolve, 30)); // a poll for the default user is in flight
+    await OpenFeature.setContext({ ...defaultContext, targetingKey: 'another-user' });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    expect(client.providerStatus).toBe(ClientProviderStatus.READY);
+  });
+
   describe('SSE connection on init', () => {
     let mockEventSourceInstances: { addEventListener: jest.Mock; close: jest.Mock; readyState: number }[];
     let MockES: jest.Mock;

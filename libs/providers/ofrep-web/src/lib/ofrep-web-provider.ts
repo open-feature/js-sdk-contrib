@@ -205,6 +205,7 @@ export class OFREPWebProvider implements Provider {
       if (!loadedFromCache) {
         // Context change: re-fetch without SSE metadata
         const result = await this._fetchFlags(newContext, revision);
+        if (revision !== this._contextRevision) return;
         this._connectSseIfAvailable(result);
         const changeDetection = this._options.changeDetection ?? 'sse';
         if (!this._sseManager && this._pollingInterval > 0 && !this._pollingIntervalId && changeDetection !== 'none') {
@@ -310,6 +311,9 @@ export class OFREPWebProvider implements Provider {
     sseMetadata?: BulkEvaluationRefetchMetadata,
     unconditional?: boolean,
   ): Promise<EvaluateFlagsResponse> {
+    // results for a superseded context are reported as no changes, so callers ignore them
+    const outdated = () => generation !== this._contextRevision;
+    const ignored: EvaluateFlagsResponse = { status: BulkEvaluationStatus.SUCCESS_NO_CHANGES, flags: [] };
     try {
       const evalReq: EvaluationRequest = {
         context,
@@ -319,6 +323,7 @@ export class OFREPWebProvider implements Provider {
       // unconditional (no If-None-Match, no flagConfigEtag/flagConfigLastModified).
       const etag = unconditional ? null : this._etag;
       const response = await this._ofrepAPI.postBulkEvaluateFlags(evalReq, etag, sseMetadata);
+      if (outdated()) return ignored;
       if (response.httpStatus === 304) {
         // A 304 has no body, so the server does not (re)send eventStreams. Surface the
         // last-known streams so SSE can still be (re)connected when flags are unchanged.
@@ -341,10 +346,6 @@ export class OFREPWebProvider implements Provider {
         return currentCache;
       }, {});
 
-      if (generation !== this._contextRevision) {
-        return { status: BulkEvaluationStatus.SUCCESS_NO_CHANGES, flags: [] };
-      }
-
       const listUpdatedFlags = this._getListUpdatedFlags(this._flagCache, newCache);
       this._flagCache = newCache;
       this._eventStreams = bulkSuccessResp.eventStreams;
@@ -364,6 +365,7 @@ export class OFREPWebProvider implements Provider {
       if (error instanceof OFREPApiTooManyRequestsError && error.retryAfterDate !== null) {
         this._retryPollingAfter = error.retryAfterDate;
       }
+      if (outdated()) return ignored;
       throw error;
     }
   }
