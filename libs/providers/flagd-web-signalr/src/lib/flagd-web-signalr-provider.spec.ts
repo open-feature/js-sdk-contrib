@@ -73,6 +73,16 @@ describe('flagdWebSignalRProvider', () => {
     expect(getHubUrl(getOptions({ host: 'a.com', hubPath: '/api/flags' }))).toBe('https://a.com:443/api/flags');
   });
 
+  it('keeps the defaults for undefined options', () => {
+    expect(getHubUrl(getOptions({ host: 'a.com', port: undefined, hubPath: undefined }))).toBe(
+      'https://a.com:443/flagd',
+    );
+  });
+
+  it.each(['::1', '[::1]'])('brackets the IPv6 host %s once', (host) => {
+    expect(getHubUrl(getOptions({ host }))).toBe('https://[::1]:443/flagd');
+  });
+
   it('resolves every flag type', async () => {
     await OpenFeature.setProviderAndWait(create(new FakeConnection()));
     const client = OpenFeature.getClient();
@@ -149,6 +159,61 @@ describe('flagdWebSignalRProvider', () => {
     });
     expect(stale).toHaveBeenCalled();
     expect(provider.resolveBooleanEvaluation('bool').reason).toBe('STATIC');
+  });
+
+  it('discards the response of a superseded context, even if the newer fetch fails', async () => {
+    const connection = new FakeConnection();
+    const provider = create(connection);
+    await provider.initialize();
+    let respond: (response: unknown) => void = () => undefined;
+    connection.invoke
+      .mockImplementationOnce(() => new Promise((resolve) => (respond = resolve)))
+      .mockImplementationOnce(() => Promise.reject(new Error('failed')));
+    const first = provider.onContextChange({}, { targetingKey: 'a' });
+    // let the first fetch start before the context changes again
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await expect(provider.onContextChange({}, { targetingKey: 'b' })).rejects.toThrow('failed');
+    respond({ flags: { bool: { value: false } } });
+    await first;
+    expect(provider.resolveBooleanEvaluation('bool').value).toBe(true);
+  });
+
+  it('retries when the connection closes while connecting', async () => {
+    const connection = new FakeConnection();
+    connection.invoke.mockImplementationOnce(() => {
+      connection.drop();
+      return Promise.resolve({ flags: {} });
+    });
+    const provider = create(connection);
+    await provider.initialize();
+    expect(connection.start).toHaveBeenCalledTimes(2);
+    expect(provider.resolveBooleanEvaluation('bool').reason).toBe('STATIC');
+  });
+
+  it('is ready again once a refresh succeeds after a failed one', async () => {
+    const connection = new FakeConnection();
+    const provider = create(connection);
+    await provider.initialize();
+    const stale = jest.fn<void, []>();
+    const ready = jest.fn<void, []>();
+    const changed = jest.fn<void, []>();
+    provider.events.addHandler(ProviderEvents.Stale, stale);
+    provider.events.addHandler(ProviderEvents.Ready, ready);
+    provider.events.addHandler(ProviderEvents.ConfigurationChanged, changed);
+    connection.invoke.mockImplementationOnce(() => Promise.reject(new Error('failed')));
+    connection.push('configuration_change');
+    await waitFor(() => {
+      expect(stale).toHaveBeenCalled();
+    });
+    connection.push('configuration_change');
+    await waitFor(() => {
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+    connection.push('configuration_change');
+    await waitFor(() => {
+      expect(changed).toHaveBeenCalledTimes(2);
+    });
+    expect(ready).toHaveBeenCalledTimes(1);
   });
 
   it('does not reconnect after close', async () => {

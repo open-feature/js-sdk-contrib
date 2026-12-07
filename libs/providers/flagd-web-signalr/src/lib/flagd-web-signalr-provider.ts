@@ -49,6 +49,8 @@ export class FlagdWebSignalRProvider implements Provider {
   private closed = false;
   private fetchSequence = 0;
   private appliedSequence = 0;
+  private closeCount = 0;
+  private refreshFailed = false;
   private wakeUp?: () => void;
 
   constructor(options: FlagdSignalRProviderOptions, logger?: Logger, connection?: FlagHubConnection) {
@@ -151,17 +153,22 @@ export class FlagdWebSignalRProvider implements Provider {
   }
 
   private async connectOnce(): Promise<void> {
+    const closeCount = this.closeCount;
     await this.connection.start();
     await this.fetchAll();
     if (this.closed) {
       await this.connection.stop();
+    } else if (closeCount !== this.closeCount) {
+      throw new Error('connection closed while connecting');
     } else {
       this.connected = true;
+      this.refreshFailed = false;
     }
   }
 
   private async onConnectionClosed(error?: Error): Promise<void> {
     this.connected = false;
+    this.closeCount++;
     // a running connect() loop already takes care of retrying
     if (this.closed || this.pending) return;
 
@@ -180,26 +187,37 @@ export class FlagdWebSignalRProvider implements Provider {
   }
 
   private async onConfigurationChange(data?: ConfigurationChangeData): Promise<void> {
+    let upToDate: boolean;
     try {
-      await this.fetchAll();
+      upToDate = await this.fetchAll();
     } catch (error) {
       this.logger?.error(`${FlagdWebSignalRProvider.name}: could not refresh flags, ${message(error)}`);
+      this.refreshFailed = true;
       this.events.emit(ProviderEvents.Stale);
       return;
+    }
+    if (upToDate && this.refreshFailed) {
+      this.refreshFailed = false;
+      this.events.emit(ProviderEvents.Ready);
     }
     const flagsChanged = data?.flags ? Object.keys(data.flags) : undefined;
     this.events.emit(ProviderEvents.ConfigurationChanged, { flagsChanged });
   }
 
-  private async fetchAll(): Promise<void> {
+  /** Returns false if the context changed while fetching: the response is then discarded. */
+  private async fetchAll(): Promise<boolean> {
     const sequence = ++this.fetchSequence;
     const request: ResolveAllRequest = { context: this.context };
     const response = await this.connection.invoke<ResolveAllResponse>(METHOD_RESOLVE_ALL, request);
-    // ignore a response older than the one already cached (e.g. rapid context changes)
+    if (request.context !== this.context) {
+      return false;
+    }
+    // ignore a response older than the one already cached
     if (sequence > this.appliedSequence) {
       this.appliedSequence = sequence;
       this.flags = new Map(Object.entries(response.flags));
     }
+    return true;
   }
 
   private sleep(ms: number): Promise<void> {

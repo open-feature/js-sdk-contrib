@@ -34,16 +34,19 @@ export type FlagdSignalRProviderOptions = Partial<Options> & Pick<Options, 'host
 export const DEFAULT_MAX_DELAY = 60000;
 
 export function getOptions(options: FlagdSignalRProviderOptions): Options {
+  // not a spread over the defaults: an explicit undefined must not override them
   return {
-    port: 443,
-    tls: true,
-    hubPath: 'flagd',
-    maxRetries: 0,
-    maxDelay: DEFAULT_MAX_DELAY,
     ...options,
+    port: options.port ?? 443,
+    tls: options.tls ?? true,
+    hubPath: options.hubPath ?? 'flagd',
+    maxRetries: options.maxRetries ?? 0,
+    maxDelay: options.maxDelay ?? DEFAULT_MAX_DELAY,
   };
 }
 
 export function getHubUrl({ host, port, tls, hubPath }: Options): string {
-  return `${tls ? 'https' : 'http'}://${host}:${port}/${hubPath.replace(/^\/+/u, '')}`;
+  // IPv6 literals must be bracketed in a URL
+  const hostname = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+  return `${tls ? 'https' : 'http'}://${hostname}:${port}/${hubPath.replace(/^\/+/u, '')}`;
 }
