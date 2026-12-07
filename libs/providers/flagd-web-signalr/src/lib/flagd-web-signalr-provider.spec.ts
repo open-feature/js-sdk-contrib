@@ -251,12 +251,22 @@ describe('flagdWebSignalRProvider', () => {
     const connection = new FakeConnection();
     const provider = create(connection);
     let changed: Promise<void> | undefined;
-    connection.invoke.mockImplementationOnce(() => {
-      changed = provider.onContextChange({}, { lang: 'fr' });
-      return Promise.resolve({ flags: {} });
-    });
-    await provider.initialize({});
-    expect(provider.resolveBooleanEvaluation('bool').value).toBe(true);
+    let respond: (response: unknown) => void = () => undefined;
+    connection.invoke
+      .mockImplementationOnce(() => {
+        changed = provider.onContextChange({}, { lang: 'fr' });
+        return Promise.resolve({ flags: {} });
+      })
+      .mockImplementationOnce(() => new Promise((resolve) => (respond = resolve)));
+    const onInitialized = jest.fn<void, []>();
+    const initialized = provider.initialize({}).then(onInitialized);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(connection.invoke).toHaveBeenLastCalledWith('ResolveAll', { context: { lang: 'fr' } });
+    expect(onInitialized).not.toHaveBeenCalled();
+    connection.flags['bool'] = { value: false };
+    respond({ flags: { ...connection.flags } });
+    await initialized;
+    expect(provider.resolveBooleanEvaluation('bool').value).toBe(false);
     await changed;
   });
 
