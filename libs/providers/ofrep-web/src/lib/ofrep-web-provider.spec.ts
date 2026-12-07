@@ -424,6 +424,42 @@ describe('OFREPWebProvider', () => {
     spy.mockRestore();
   });
 
+  describe('failed context change', () => {
+    const flagKey = 'bool-flag';
+    const sameKey = { ...defaultContext, email: 'changed@openfeature.dev' };
+    const newKey = { ...defaultContext, targetingKey: 'another-user' };
+    const fullContextKey: Partial<OFREPWebProviderOptions> = {
+      cacheKeyGenerator: ({ context }) => JSON.stringify(context),
+    };
+    const failures = {
+      network: () => HttpResponse.error(),
+      rateLimited: () => new HttpResponse(null, { status: 429, headers: { 'Retry-After': '60' } }),
+      unauthorized: () => new HttpResponse(null, { status: 401 }),
+    };
+
+    it.each([
+      ['same key, network error', {}, sameKey, failures.network, ClientProviderStatus.STALE, true],
+      ['same key, rate limited', {}, sameKey, failures.rateLimited, ClientProviderStatus.STALE, true],
+      ['same key, unauthorized', {}, sameKey, failures.unauthorized, ClientProviderStatus.ERROR, false],
+      ['new key, network error', {}, newKey, failures.network, ClientProviderStatus.ERROR, false],
+      ['custom full-context key', fullContextKey, sameKey, failures.network, ClientProviderStatus.ERROR, false],
+    ])('%s', async (_, options, newContext, failure, expectedStatus, servesCachedFlags) => {
+      const providerName = expect.getState().currentTestName || 'test-provider';
+      const provider = new OFREPWebProvider({ baseUrl: endpointBaseURL, cacheMode: 'disabled', ...options });
+      await OpenFeature.setContext(defaultContext);
+      await OpenFeature.setProviderAndWait(providerName, provider);
+      const client = OpenFeature.getClient(providerName);
+      expect(client.getBooleanValue(flagKey, false)).toBe(true);
+
+      server.use(http.post('https://localhost:8080/ofrep/v1/evaluate/flags', failure));
+      await OpenFeature.setContext(newContext);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      expect(client.providerStatus).toBe(expectedStatus);
+      expect(client.getBooleanValue(flagKey, false)).toBe(servesCachedFlags);
+    });
+  });
+
   describe('SSE connection on init', () => {
     let mockEventSourceInstances: { addEventListener: jest.Mock; close: jest.Mock; readyState: number }[];
     let MockES: jest.Mock;

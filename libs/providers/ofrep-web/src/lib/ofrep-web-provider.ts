@@ -11,10 +11,8 @@ import {
   isEvaluationFailureResponse,
   OFREPApi,
   OFREPApiError,
-  OFREPApiFetchError,
   OFREPApiTooManyRequestsError,
   OFREPApiUnauthorizedError,
-  OFREPApiUnexpectedResponseError,
   OFREPForbiddenError,
   toFlagMetadata,
   toResolutionDetails,
@@ -184,17 +182,21 @@ export class OFREPWebProvider implements Provider {
    * @param newContext - the new evaluation context
    */
   async onContextChange(oldContext: EvaluationContext, newContext: EvaluationContext): Promise<void> {
-    this._contextRevision++;
+    const revision = ++this._contextRevision;
+    this._context = newContext;
+    let sameCacheKey = false;
     try {
-      if (oldContext?.targetingKey !== newContext?.targetingKey) {
+      sameCacheKey = this._storage
+        ? await this._storage.hasSameCacheKey(oldContext ?? {}, newContext ?? {})
+        : oldContext?.targetingKey === newContext?.targetingKey;
+      if (!sameCacheKey) {
         this._etag = null;
         void this._storage?.clear(oldContext);
       }
-      this._context = newContext;
 
       const now = new Date();
       if (this._retryPollingAfter !== undefined && this._retryPollingAfter > now) {
-        return;
+        throw new GeneralError(`Rate limited until ${this._retryPollingAfter.toISOString()}`);
       }
 
       const loadedFromCache =
@@ -210,28 +212,25 @@ export class OFREPWebProvider implements Provider {
         }
       }
     } catch (error) {
-      if (error instanceof OFREPApiTooManyRequestsError) {
-        this.events?.emit(ClientProviderEvents.Stale, { message: `${error.name}: ${error.message}` });
-        return;
-      }
+      // a newer context change owns the outcome
+      if (revision !== this._contextRevision) return;
 
-      if (error instanceof OFREPApiUnauthorizedError || error instanceof OFREPForbiddenError) {
-        this._logger?.error(`Auth/config error during context change: ${error.name}: ${error.message}`);
-        this.events?.emit(ClientProviderEvents.Error, { message: `${error.name}: ${error.message}` });
-        return;
-      }
-
-      if (
-        error instanceof OpenFeatureError ||
-        error instanceof OFREPApiFetchError ||
-        error instanceof OFREPApiUnexpectedResponseError
-      ) {
-        this.events?.emit(ClientProviderEvents.Error, {
-          message: `${(error as Error).name}: ${(error as Error).message}`,
+      const isAuthError = error instanceof OFREPApiUnauthorizedError || error instanceof OFREPForbiddenError;
+      if (sameCacheKey && !isAuthError) {
+        const message = `Context change failed, serving cached flags: ${(error as Error)?.message ?? error}`;
+        this._logger?.warn(message);
+        // the SDK marks the provider READY once this resolves, so emit STALE after that
+        setTimeout(() => {
+          if (revision === this._contextRevision) this.events.emit(ClientProviderEvents.Stale, { message });
         });
         return;
       }
-      this.events?.emit(ClientProviderEvents.Error, { message: `Unknown error: ${error}` });
+
+      // cached flags belong to a different cache key; don't serve them
+      this._flagCache = {};
+      this._flagSetMetadataCache = undefined;
+      this._isUsingCache = false;
+      throw error;
     }
   }
 

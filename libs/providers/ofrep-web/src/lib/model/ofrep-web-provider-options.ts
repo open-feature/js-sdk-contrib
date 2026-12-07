@@ -79,6 +79,8 @@ export type OFREPWebProviderOptions = OFREPProviderBaseOptions & {
    * cacheKeyGenerator returns the key material the provider hashes into `cacheKeyHash`.
    * The default generator uses the OFREP base URL, auth credential, bound `domain`, and `targetingKey`.
    * Customize to namespace instances, drop auth for rotating tokens, or include stable context fields.
+   * The key also decides what happens when a context change fails: if the old and new context share a key,
+   * cached flags keep being served (STALE); otherwise they're cleared (ERROR).
    */
   cacheKeyGenerator?: CacheKeyGenerator;
 };
