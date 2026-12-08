@@ -95,4 +95,34 @@ describe('Flagd flag structure', () => {
     expect(ff.variants.get('pi2')).toStrictEqual({ value: 3.14, accuracy: 2 });
     expect(ff.variants.get('pi5')).toStrictEqual({ value: 3.14159, accuracy: 5 });
   });
+
+  describe('hash', () => {
+    const flag: Flag = {
+      state: 'ENABLED',
+      defaultVariant: 'on',
+      variants: { on: true, off: false },
+      targeting: { if: [{ '==': [{ var: 'email' }, 'a@b.c'] }, 'on', 'off'] } as unknown as string,
+      metadata: { owner: 'team', version: 1 },
+    };
+
+    it('should be stable for the same flag', () => {
+      expect(new FeatureFlag('test', flag, logger).hash).toBe(new FeatureFlag('test', { ...flag }, logger).hash);
+    });
+
+    it('should change when the flag changes', () => {
+      const base = new FeatureFlag('test', flag, logger).hash;
+
+      expect(new FeatureFlag('test', { ...flag, state: 'DISABLED' }, logger).hash).not.toBe(base);
+      expect(new FeatureFlag('test', { ...flag, defaultVariant: 'off' }, logger).hash).not.toBe(base);
+      expect(new FeatureFlag('test', { ...flag, variants: { on: true, off: true } }, logger).hash).not.toBe(base);
+      expect(new FeatureFlag('test', { ...flag, metadata: { owner: 'team', version: 2 } }, logger).hash).not.toBe(base);
+    });
+
+    it('should distinguish value types and array order', () => {
+      const hashOf = (variants: Flag['variants']) => new FeatureFlag('test', { ...flag, variants }, logger).hash;
+
+      expect(hashOf({ on: 1, off: 0 })).not.toBe(hashOf({ on: '1', off: '0' }));
+      expect(hashOf({ on: [1, 2], off: [] })).not.toBe(hashOf({ on: [2, 1], off: [] }));
+    });
+  });
 });

@@ -8,7 +8,7 @@ import type {
   ResolutionReason,
 } from '@openfeature/core';
 import { StandardResolutionReasons, ErrorCode, GeneralError } from '@openfeature/core';
-import { sha1 } from 'object-hash';
+import MurmurHash3 from 'imurmurhash';
 import { Targeting } from './targeting/targeting';
 import type { FlagdCoreOptions } from './options';
 
@@ -80,7 +80,7 @@ export class FeatureFlag {
         this._targetingParseErrorMessage = message;
       }
     }
-    this._hash = sha1(flag);
+    this._hash = (new MurmurHash3(JSON.stringify(flag)).result() >>> 0).toString(16);
 
     this.validateStructure();
   }
