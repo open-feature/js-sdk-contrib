@@ -1,5 +1,37 @@
 # Changelog
 
+## [2.3.0](https://github.com/open-feature/js-sdk-contrib/compare/go-feature-flag-provider-v2.2.0...go-feature-flag-provider-v2.3.0) (2026-11-17)
+
+
+### ✨ New Features
+
+* **go-feature-flag:** bump WASM to 0.3.1 ([#1667](https://github.com/open-feature/js-sdk-contrib/issues/1667)) ([a9a6216](https://github.com/open-feature/js-sdk-contrib/commit/a9a6216188f055328cd7be840e7769175aeaccd3))
+
+## [2.2.0](https://github.com/open-feature/js-sdk-contrib/compare/go-feature-flag-provider-v2.1.0...go-feature-flag-provider-v2.2.0) (2026-11-03)
+
+
+### ✨ New Features
+
+* **go-feature-flag:** bump WASM to 0.3.0 ([#1653](https://github.com/open-feature/js-sdk-contrib/issues/1653)) ([cf057ad](https://github.com/open-feature/js-sdk-contrib/commit/cf057ad7dfce4e10180a59abe6183adae5c7cf74))
+
+## [2.1.0](https://github.com/open-feature/js-sdk-contrib/compare/go-feature-flag-provider-v2.0.0...go-feature-flag-provider-v2.1.0) (2026-10-27)
+
+
+### ✨ New Features
+
+* **go-feature-flag-web:** allow SSE connection ([#1590](https://github.com/open-feature/js-sdk-contrib/issues/1590)) ([533486f](https://github.com/open-feature/js-sdk-contrib/commit/533486f5049fed85b877c6669a791ff6ad39097f))
+
+## [2.0.0](https://github.com/open-feature/js-sdk-contrib/compare/go-feature-flag-provider-v1.4.0...go-feature-flag-provider-v2.0.0) (2026-09-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **go-feature-flag:** Provider optimisation and fixes  ([#1600](https://github.com/open-feature/js-sdk-contrib/issues/1600))
+
+### ✨ New Features
+
+* **go-feature-flag:** Provider optimisation and fixes  ([#1600](https://github.com/open-feature/js-sdk-contrib/issues/1600)) ([8b980e5](https://github.com/open-feature/js-sdk-contrib/commit/8b980e5fe5a2d44d50757785b1d61c867e3ce677))
+
 ## [1.4.0](https://github.com/open-feature/js-sdk-contrib/compare/go-feature-flag-provider-v1.3.1...go-feature-flag-provider-v1.4.0) (2026-07-02)
 
 
