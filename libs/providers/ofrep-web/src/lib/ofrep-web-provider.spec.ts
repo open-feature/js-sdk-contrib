@@ -460,6 +460,34 @@ describe('OFREPWebProvider', () => {
     });
   });
 
+  it('does not keep flags from an older context when overlapping context changes fail', async () => {
+    const contextB = { ...defaultContext, targetingKey: 'user-b' };
+    const contextB2 = { ...contextB, email: 'changed@openfeature.dev' };
+    server.use(
+      http.post('https://localhost:8080/ofrep/v1/evaluate/flags', async ({ request }) => {
+        const body = (await request.json()) as { context?: { targetingKey?: string; email?: string } };
+        if (body.context?.email === contextB2.email) return HttpResponse.error();
+        if (body.context?.targetingKey === contextB.targetingKey) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return HttpResponse.json({ flags: [{ key: 'bool-flag', value: true, reason: 'STATIC' }] });
+      }),
+    );
+    const providerName = expect.getState().currentTestName || 'test-provider';
+    const provider = new OFREPWebProvider({ baseUrl: endpointBaseURL, cacheMode: 'disabled' });
+    await OpenFeature.setContext(defaultContext);
+    await OpenFeature.setProviderAndWait(providerName, provider);
+    const client = OpenFeature.getClient(providerName);
+
+    const toB = OpenFeature.setContext(contextB); // in flight, then discarded
+    await OpenFeature.setContext(contextB2);
+    await toB;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    // status isn't asserted: the SDK marks READY when the outdated change to B resolves last
+    expect(client.getBooleanValue('bool-flag', false)).toBe(false);
+  });
+
   it('ignores a poll failure for an outdated context', async () => {
     let defaultUserCalls = 0;
     server.use(

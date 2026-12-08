@@ -184,40 +184,30 @@ export class OFREPWebProvider implements Provider {
   async onContextChange(oldContext: EvaluationContext, newContext: EvaluationContext): Promise<void> {
     const revision = ++this._contextRevision;
     this._context = newContext;
-    let sameCacheKey = false;
-    try {
-      sameCacheKey = this._storage
-        ? await this._storage.hasSameCacheKey(oldContext ?? {}, newContext ?? {})
-        : oldContext?.targetingKey === newContext?.targetingKey;
-      if (!sameCacheKey) {
-        this._etag = null;
-        void this._storage?.clear(oldContext);
-      }
+    // the cache only ever holds flags for the current cache key
+    if (!(await this._storage?.hasSameCacheKey(oldContext ?? {}, newContext ?? {}).catch(() => false))) {
+      this._clearFlagCache();
+      void this._storage?.clear(oldContext);
+    }
 
-      const now = new Date();
-      if (this._retryPollingAfter !== undefined && this._retryPollingAfter > now) {
+    try {
+      if (this._retryPollingAfter !== undefined && this._retryPollingAfter > new Date()) {
         throw new GeneralError(`Rate limited until ${this._retryPollingAfter.toISOString()}`);
       }
+      if (this._cacheMode === 'local-cache-first' && (await this._tryLoadFlagsFromCache(newContext))) return;
 
-      const loadedFromCache =
-        this._cacheMode === 'local-cache-first' ? await this._tryLoadFlagsFromCache(newContext) : false;
-
-      if (!loadedFromCache) {
-        // Context change: re-fetch without SSE metadata
-        const result = await this._fetchFlags(newContext, revision);
-        if (revision !== this._contextRevision) return;
-        this._connectSseIfAvailable(result);
-        const changeDetection = this._options.changeDetection ?? 'sse';
-        if (!this._sseManager && this._pollingInterval > 0 && !this._pollingIntervalId && changeDetection !== 'none') {
-          this.startPolling();
-        }
+      // Context change: re-fetch without SSE metadata
+      this._connectSseIfAvailable(await this._fetchFlags(newContext, revision));
+      const changeDetection = this._options.changeDetection ?? 'sse';
+      if (!this._sseManager && this._pollingInterval > 0 && !this._pollingIntervalId && changeDetection !== 'none') {
+        this.startPolling();
       }
     } catch (error) {
       // a newer context change owns the outcome
       if (revision !== this._contextRevision) return;
 
       const isAuthError = error instanceof OFREPApiUnauthorizedError || error instanceof OFREPForbiddenError;
-      if (sameCacheKey && !isAuthError) {
+      if (!isAuthError && Object.keys(this._flagCache).length > 0) {
         const message = `Context change failed, serving cached flags: ${(error as Error)?.message ?? error}`;
         this._logger?.warn(message);
         // the SDK marks the provider READY once this resolves, so emit STALE after that
@@ -227,13 +217,16 @@ export class OFREPWebProvider implements Provider {
         return;
       }
 
-      // different cache key or auth failure; don't serve cached flags
-      this._flagCache = {};
-      this._etag = null;
-      this._flagSetMetadataCache = undefined;
-      this._isUsingCache = false;
+      this._clearFlagCache();
       throw error;
     }
+  }
+
+  private _clearFlagCache(): void {
+    this._flagCache = {};
+    this._etag = null;
+    this._flagSetMetadataCache = undefined;
+    this._isUsingCache = false;
   }
 
   /**
@@ -311,9 +304,9 @@ export class OFREPWebProvider implements Provider {
     sseMetadata?: BulkEvaluationRefetchMetadata,
     unconditional?: boolean,
   ): Promise<EvaluateFlagsResponse> {
-    // results for a superseded context are reported as no changes, so callers ignore them
+    // results for a superseded context are reported as OUTDATED, so callers ignore them
     const outdated = () => generation !== this._contextRevision;
-    const ignored: EvaluateFlagsResponse = { status: BulkEvaluationStatus.SUCCESS_NO_CHANGES, flags: [] };
+    const ignored: EvaluateFlagsResponse = { status: BulkEvaluationStatus.OUTDATED, flags: [] };
     try {
       const evalReq: EvaluationRequest = {
         context,
@@ -480,6 +473,7 @@ export class OFREPWebProvider implements Provider {
    * (that is handled by the caller).
    */
   private _connectSseIfAvailable(result: EvaluateFlagsResponse): void {
+    if (result.status === BulkEvaluationStatus.OUTDATED) return;
     const changeDetection = this._options.changeDetection ?? 'sse';
 
     if (result.eventStreams && result.eventStreams.length > 0 && changeDetection === 'sse') {
