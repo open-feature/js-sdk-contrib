@@ -19,7 +19,7 @@ function translateReason(source: FeatureResultSource): ResolutionReason {
       // Lossy by necessity: GrowthBook reports "force" for forced rules
       // whether or not the rule carried conditions or rollout coverage, and
       // the FeatureResult does not include the rule definition. Consumers
-      // needing the distinction can read flagMetadata.source and the rule id.
+      // needing the distinction can read flagMetadata.source and flagMetadata.ruleId.
       return StandardResolutionReasons.TARGETING_MATCH;
     case 'override':
       // Overrides are programmatic forces, not user targeting.
@@ -63,6 +63,9 @@ export default function translateResult<T>(result: FeatureResult, defaultValue: 
     variant: result.experimentResult?.key,
     flagMetadata: {
       source: result.source,
+      // The rule that produced the value, when one did. This is what lets
+      // consumers disambiguate the lossy "force" source (see translateReason).
+      ...(result.ruleId ? { ruleId: result.ruleId } : {}),
     },
   };
 

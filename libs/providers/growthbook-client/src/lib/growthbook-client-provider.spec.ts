@@ -80,7 +80,7 @@ describe('GrowthbookClientProvider', () => {
       const res = ofClient.getBooleanDetails(testFlagKey, false);
       expect(res).toEqual({
         flagKey: testFlagKey,
-        flagMetadata: { source: 'experiment' },
+        flagMetadata: { source: 'experiment', ruleId: 'test' },
         value: true,
         reason: 'SPLIT',
         variant: 'treatment',
@@ -110,7 +110,7 @@ describe('GrowthbookClientProvider', () => {
       const res = ofClient.getStringDetails(testFlagKey, '');
       expect(res).toEqual({
         flagKey: testFlagKey,
-        flagMetadata: { source: 'experiment' },
+        flagMetadata: { source: 'experiment', ruleId: 'test' },
         value: 'Experiment fearlessly, deliver confidently',
         reason: 'SPLIT',
         variant: 'treatment',
@@ -140,7 +140,7 @@ describe('GrowthbookClientProvider', () => {
       const res = ofClient.getNumberDetails(testFlagKey, 1);
       expect(res).toEqual({
         flagKey: testFlagKey,
-        flagMetadata: { source: 'experiment' },
+        flagMetadata: { source: 'experiment', ruleId: 'test' },
         value: 12345,
         reason: 'SPLIT',
         variant: 'treatment',
@@ -170,7 +170,7 @@ describe('GrowthbookClientProvider', () => {
       const res = ofClient.getObjectDetails(testFlagKey, {});
       expect(res).toEqual({
         flagKey: testFlagKey,
-        flagMetadata: { source: 'experiment' },
+        flagMetadata: { source: 'experiment', ruleId: 'test' },
         value: { test: true },
         reason: 'SPLIT',
         variant: 'treatment',

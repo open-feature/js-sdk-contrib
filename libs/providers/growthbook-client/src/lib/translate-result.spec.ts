@@ -98,6 +98,14 @@ describe('translateResult', () => {
       { value: true, source: 'experiment', on: true, off: false, ruleId: 'test' },
       false,
     );
-    expect(translated.flagMetadata).toEqual({ source: 'experiment' });
+    expect(translated.flagMetadata).toEqual({ source: 'experiment', ruleId: 'test' });
+  });
+
+  it('omits ruleId from flag metadata when no rule produced the value', () => {
+    const translated = translateResult<boolean>(
+      { value: true, source: 'defaultValue', on: true, off: false, ruleId: '' },
+      false,
+    );
+    expect(translated.flagMetadata).toEqual({ source: 'defaultValue' });
   });
 });
