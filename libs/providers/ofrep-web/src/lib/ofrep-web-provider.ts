@@ -61,7 +61,7 @@ export class OFREPWebProvider implements Provider {
   private _etag: string | null | undefined;
   private _pollingInterval: number;
   private _retryPollingAfter: Date | undefined;
-  private _flagCache: FlagCache = {};
+  private _flagCache: FlagCache | undefined;
   private _flagSetMetadataCache?: MetadataCache;
   private _isUsingCache: boolean;
   private _context: EvaluationContext | undefined;
@@ -92,7 +92,7 @@ export class OFREPWebProvider implements Provider {
    * Returns a shallow copy of the flag cache, which is updated at initialization/context-change/configuration-change once the flags are re-evaluated.
    */
   get flagCache(): FlagCache {
-    return { ...this._flagCache };
+    return { ...(this._flagCache ?? {}) };
   }
 
   /**
@@ -207,7 +207,7 @@ export class OFREPWebProvider implements Provider {
       if (revision !== this._contextRevision) return;
 
       const isAuthError = error instanceof OFREPApiUnauthorizedError || error instanceof OFREPForbiddenError;
-      if (!isAuthError && Object.keys(this._flagCache).length > 0) {
+      if (!isAuthError && this._flagCache !== undefined) {
         const message = `Context change failed, serving cached flags: ${(error as Error)?.message ?? error}`;
         this._logger?.warn(message);
         // the SDK marks the provider READY once this resolves, so emit STALE after that
@@ -223,7 +223,7 @@ export class OFREPWebProvider implements Provider {
   }
 
   private _clearFlagCache(): void {
-    this._flagCache = {};
+    this._flagCache = undefined;
     this._etag = null;
     this._flagSetMetadataCache = undefined;
     this._isUsingCache = false;
@@ -339,14 +339,15 @@ export class OFREPWebProvider implements Provider {
         return currentCache;
       }, {});
 
-      const listUpdatedFlags = this._getListUpdatedFlags(this._flagCache, newCache);
+      const newEtag = response.httpResponse?.headers.get('etag') ?? null;
+      const metadata = toFlagMetadata(typeof bulkSuccessResp.metadata === 'object' ? bulkSuccessResp.metadata : {});
+      await this._storage?.store(context ?? {}, newCache, newEtag, metadata, bulkSuccessResp.eventStreams);
+      if (outdated()) return ignored;
+
+      const listUpdatedFlags = this._getListUpdatedFlags(this._flagCache ?? {}, newCache);
       this._flagCache = newCache;
       this._eventStreams = bulkSuccessResp.eventStreams;
-      const newEtag = response.httpResponse?.headers.get('etag') ?? null;
-      this._flagSetMetadataCache = toFlagMetadata(
-        typeof bulkSuccessResp.metadata === 'object' ? bulkSuccessResp.metadata : {},
-      );
-      await this._storage?.store(context ?? {}, newCache, newEtag, this._flagSetMetadataCache, this._eventStreams);
+      this._flagSetMetadataCache = metadata;
       this._etag = newEtag;
       this._isUsingCache = false;
       return {
@@ -400,6 +401,14 @@ export class OFREPWebProvider implements Provider {
    * @private
    */
   private _resolve<T extends FlagValue>(flagKey: string, defaultValue: T): ResolutionDetails<T> {
+    if (this._flagCache === undefined) {
+      return {
+        value: defaultValue,
+        reason: StandardResolutionReasons.ERROR,
+        errorCode: ErrorCode.PROVIDER_NOT_READY,
+        errorMessage: ErrorMessageMap[ErrorCode.PROVIDER_NOT_READY],
+      };
+    }
     const resolved = this._flagCache[flagKey];
 
     if (!resolved) {

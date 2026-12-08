@@ -456,7 +456,9 @@ describe('OFREPWebProvider', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
 
       expect(client.providerStatus).toBe(expectedStatus);
-      expect(client.getBooleanValue(flagKey, false)).toBe(servesCachedFlags);
+      const details = client.getBooleanDetails(flagKey, false);
+      expect(details.value).toBe(servesCachedFlags);
+      expect(details.errorCode).toBe(servesCachedFlags ? undefined : ErrorCode.PROVIDER_NOT_READY);
     });
   });
 
