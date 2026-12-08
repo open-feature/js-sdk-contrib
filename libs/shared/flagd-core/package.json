@@ -1,6 +1,6 @@
 {
   "name": "@openfeature/flagd-core",
-  "version": "4.0.1",
+  "version": "5.0.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/open-feature/js-sdk-contrib.git",
@@ -16,7 +16,6 @@
     "@openfeature/core": ">=1.6.0"
   },
   "dependencies": {
-    "object-hash": "^3.0.0",
     "imurmurhash": "^0.1.4",
     "semver": "^7.6.3",
     "json-logic-engine": "5.0.7"
