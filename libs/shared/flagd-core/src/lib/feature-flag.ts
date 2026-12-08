@@ -80,7 +80,7 @@ export class FeatureFlag {
         this._targetingParseErrorMessage = message;
       }
     }
-    this._hash = (new MurmurHash3(JSON.stringify(flag)).result() >>> 0).toString(16);
+    this._hash = hashFlag(flag);
 
     this.validateStructure();
   }
@@ -192,4 +192,17 @@ export class FeatureFlag {
       );
     }
   }
+}
+
+/**
+ * Change-detection hash of a flag configuration: murmur3 over the UTF-8 bytes of its JSON. Not a cryptographic hash.
+ */
+function hashFlag(flag: Flag): string {
+  // imurmurhash folds 16-bit code units into overlapping bytes, so feed it UTF-8 bytes as a latin1 string to avoid collisions on non-ASCII values.
+  const bytes = new TextEncoder().encode(JSON.stringify(flag));
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return (new MurmurHash3(binary).result() >>> 0).toString(16);
 }

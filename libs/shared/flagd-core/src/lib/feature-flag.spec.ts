@@ -124,5 +124,17 @@ describe('Flagd flag structure', () => {
       expect(hashOf({ on: 1, off: 0 })).not.toBe(hashOf({ on: '1', off: '0' }));
       expect(hashOf({ on: [1, 2], off: [] })).not.toBe(hashOf({ on: [2, 1], off: [] }));
     });
+
+    it('should distinguish non-ASCII values', () => {
+      const hashOf = (value: string) =>
+        new FeatureFlag(
+          'test',
+          { state: 'ENABLED', defaultVariant: 'on', variants: { on: value }, metadata: {} },
+          logger,
+        ).hash;
+
+      // these collided when hashing UTF-16 code units directly
+      expect(hashOf('xŁA')).not.toBe(hashOf('xA@'));
+    });
   });
 });
