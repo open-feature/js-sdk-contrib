@@ -11,10 +11,8 @@ import {
   isEvaluationFailureResponse,
   OFREPApi,
   OFREPApiError,
-  OFREPApiFetchError,
   OFREPApiTooManyRequestsError,
   OFREPApiUnauthorizedError,
-  OFREPApiUnexpectedResponseError,
   OFREPForbiddenError,
   toFlagMetadata,
   toResolutionDetails,
@@ -63,7 +61,7 @@ export class OFREPWebProvider implements Provider {
   private _etag: string | null | undefined;
   private _pollingInterval: number;
   private _retryPollingAfter: Date | undefined;
-  private _flagCache: FlagCache = {};
+  private _flagCache: FlagCache | undefined;
   private _flagSetMetadataCache?: MetadataCache;
   private _isUsingCache: boolean;
   private _context: EvaluationContext | undefined;
@@ -94,7 +92,7 @@ export class OFREPWebProvider implements Provider {
    * Returns a shallow copy of the flag cache, which is updated at initialization/context-change/configuration-change once the flags are re-evaluated.
    */
   get flagCache(): FlagCache {
-    return { ...this._flagCache };
+    return { ...(this._flagCache ?? {}) };
   }
 
   /**
@@ -184,55 +182,51 @@ export class OFREPWebProvider implements Provider {
    * @param newContext - the new evaluation context
    */
   async onContextChange(oldContext: EvaluationContext, newContext: EvaluationContext): Promise<void> {
-    this._contextRevision++;
+    const revision = ++this._contextRevision;
+    this._context = newContext;
+    // the cache only ever holds flags for the current cache key
+    if (!(await this._storage?.hasSameCacheKey(oldContext ?? {}, newContext ?? {}).catch(() => false))) {
+      this._clearFlagCache();
+      void this._storage?.clear(oldContext);
+    }
+
     try {
-      if (oldContext?.targetingKey !== newContext?.targetingKey) {
-        this._etag = null;
-        void this._storage?.clear(oldContext);
+      if (this._retryPollingAfter !== undefined && this._retryPollingAfter > new Date()) {
+        throw new GeneralError(`Rate limited until ${this._retryPollingAfter.toISOString()}`);
       }
-      this._context = newContext;
+      if (this._cacheMode === 'local-cache-first' && (await this._tryLoadFlagsFromCache(newContext))) return;
 
-      const now = new Date();
-      if (this._retryPollingAfter !== undefined && this._retryPollingAfter > now) {
-        return;
-      }
-
-      const loadedFromCache =
-        this._cacheMode === 'local-cache-first' ? await this._tryLoadFlagsFromCache(newContext) : false;
-
-      if (!loadedFromCache) {
-        // Context change: re-fetch without SSE metadata
-        const result = await this._fetchFlags(newContext);
-        this._connectSseIfAvailable(result);
-        const changeDetection = this._options.changeDetection ?? 'sse';
-        if (!this._sseManager && this._pollingInterval > 0 && !this._pollingIntervalId && changeDetection !== 'none') {
-          this.startPolling();
-        }
+      // Context change: re-fetch without SSE metadata
+      this._connectSseIfAvailable(await this._fetchFlags(newContext, revision));
+      const changeDetection = this._options.changeDetection ?? 'sse';
+      if (!this._sseManager && this._pollingInterval > 0 && !this._pollingIntervalId && changeDetection !== 'none') {
+        this.startPolling();
       }
     } catch (error) {
-      if (error instanceof OFREPApiTooManyRequestsError) {
-        this.events?.emit(ClientProviderEvents.Stale, { message: `${error.name}: ${error.message}` });
-        return;
-      }
+      // a newer context change owns the outcome
+      if (revision !== this._contextRevision) return;
 
-      if (error instanceof OFREPApiUnauthorizedError || error instanceof OFREPForbiddenError) {
-        this._logger?.error(`Auth/config error during context change: ${error.name}: ${error.message}`);
-        this.events?.emit(ClientProviderEvents.Error, { message: `${error.name}: ${error.message}` });
-        return;
-      }
-
-      if (
-        error instanceof OpenFeatureError ||
-        error instanceof OFREPApiFetchError ||
-        error instanceof OFREPApiUnexpectedResponseError
-      ) {
-        this.events?.emit(ClientProviderEvents.Error, {
-          message: `${(error as Error).name}: ${(error as Error).message}`,
+      const isAuthError = error instanceof OFREPApiUnauthorizedError || error instanceof OFREPForbiddenError;
+      if (!isAuthError && this._flagCache !== undefined) {
+        const message = `Context change failed, serving cached flags: ${(error as Error)?.message ?? error}`;
+        this._logger?.warn(message);
+        // the SDK marks the provider READY once this resolves, so emit STALE after that
+        setTimeout(() => {
+          if (revision === this._contextRevision) this.events.emit(ClientProviderEvents.Stale, { message });
         });
         return;
       }
-      this.events?.emit(ClientProviderEvents.Error, { message: `Unknown error: ${error}` });
+
+      this._clearFlagCache();
+      throw error;
     }
+  }
+
+  private _clearFlagCache(): void {
+    this._flagCache = undefined;
+    this._etag = null;
+    this._flagSetMetadataCache = undefined;
+    this._isUsingCache = false;
   }
 
   /**
@@ -310,6 +304,9 @@ export class OFREPWebProvider implements Provider {
     sseMetadata?: BulkEvaluationRefetchMetadata,
     unconditional?: boolean,
   ): Promise<EvaluateFlagsResponse> {
+    // results for a superseded context are reported as OUTDATED, so callers ignore them
+    const outdated = () => generation !== this._contextRevision;
+    const ignored: EvaluateFlagsResponse = { status: BulkEvaluationStatus.OUTDATED, flags: [] };
     try {
       const evalReq: EvaluationRequest = {
         context,
@@ -319,6 +316,7 @@ export class OFREPWebProvider implements Provider {
       // unconditional (no If-None-Match, no flagConfigEtag/flagConfigLastModified).
       const etag = unconditional ? null : this._etag;
       const response = await this._ofrepAPI.postBulkEvaluateFlags(evalReq, etag, sseMetadata);
+      if (outdated()) return ignored;
       if (response.httpStatus === 304) {
         // A 304 has no body, so the server does not (re)send eventStreams. Surface the
         // last-known streams so SSE can still be (re)connected when flags are unchanged.
@@ -341,18 +339,15 @@ export class OFREPWebProvider implements Provider {
         return currentCache;
       }, {});
 
-      if (generation !== this._contextRevision) {
-        return { status: BulkEvaluationStatus.SUCCESS_NO_CHANGES, flags: [] };
-      }
+      const newEtag = response.httpResponse?.headers.get('etag') ?? null;
+      const metadata = toFlagMetadata(typeof bulkSuccessResp.metadata === 'object' ? bulkSuccessResp.metadata : {});
+      await this._storage?.store(context ?? {}, newCache, newEtag, metadata, bulkSuccessResp.eventStreams);
+      if (outdated()) return ignored;
 
-      const listUpdatedFlags = this._getListUpdatedFlags(this._flagCache, newCache);
+      const listUpdatedFlags = this._getListUpdatedFlags(this._flagCache ?? {}, newCache);
       this._flagCache = newCache;
       this._eventStreams = bulkSuccessResp.eventStreams;
-      const newEtag = response.httpResponse?.headers.get('etag') ?? null;
-      this._flagSetMetadataCache = toFlagMetadata(
-        typeof bulkSuccessResp.metadata === 'object' ? bulkSuccessResp.metadata : {},
-      );
-      await this._storage?.store(context ?? {}, newCache, newEtag, this._flagSetMetadataCache, this._eventStreams);
+      this._flagSetMetadataCache = metadata;
       this._etag = newEtag;
       this._isUsingCache = false;
       return {
@@ -364,6 +359,7 @@ export class OFREPWebProvider implements Provider {
       if (error instanceof OFREPApiTooManyRequestsError && error.retryAfterDate !== null) {
         this._retryPollingAfter = error.retryAfterDate;
       }
+      if (outdated()) return ignored;
       throw error;
     }
   }
@@ -405,6 +401,14 @@ export class OFREPWebProvider implements Provider {
    * @private
    */
   private _resolve<T extends FlagValue>(flagKey: string, defaultValue: T): ResolutionDetails<T> {
+    if (this._flagCache === undefined) {
+      return {
+        value: defaultValue,
+        reason: StandardResolutionReasons.ERROR,
+        errorCode: ErrorCode.PROVIDER_NOT_READY,
+        errorMessage: ErrorMessageMap[ErrorCode.PROVIDER_NOT_READY],
+      };
+    }
     const resolved = this._flagCache[flagKey];
 
     if (!resolved) {
@@ -478,6 +482,7 @@ export class OFREPWebProvider implements Provider {
    * (that is handled by the caller).
    */
   private _connectSseIfAvailable(result: EvaluateFlagsResponse): void {
+    if (result.status === BulkEvaluationStatus.OUTDATED) return;
     const changeDetection = this._options.changeDetection ?? 'sse';
 
     if (result.eventStreams && result.eventStreams.length > 0 && changeDetection === 'sse') {
