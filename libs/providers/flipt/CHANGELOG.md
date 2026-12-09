@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/open-feature/js-sdk-contrib/compare/flipt-provider-v0.1.4...flipt-provider-v0.1.5) (2026-12-09)
+
+
+### ✨ New Features
+
+* **flipt-provider:** support request timeout ([#1658](https://github.com/open-feature/js-sdk-contrib/issues/1658)) ([3c968da](https://github.com/open-feature/js-sdk-contrib/commit/3c968da34c715555d0e62b5059efced1c317ea0b))
+
 ## [0.1.4](https://github.com/open-feature/js-sdk-contrib/compare/flipt-provider-v0.1.3...flipt-provider-v0.1.4) (2026-01-07)
 
 
