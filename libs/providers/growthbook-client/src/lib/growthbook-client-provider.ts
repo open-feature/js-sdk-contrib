@@ -94,9 +94,11 @@ export class GrowthbookClientProvider implements Provider {
    * The web client already carries the current context as its attributes, so the
    * event is attributed to whoever OpenFeature.setContext last set. GrowthBook's
    * logEvent returns a promise; it is intentionally not awaited, since track()
-   * is synchronous by contract and tracking must not block the caller.
+   * is synchronous by contract and tracking must not block the caller. The
+   * rejection is handled so a failed logEvent cannot surface as an unhandled
+   * rejection from a fire-and-forget call.
    */
   track(trackingEventName: string, context: EvaluationContext, trackingEventDetails: TrackingEventDetails): void {
-    void this.client.logEvent(trackingEventName, trackingEventDetails);
+    this.client.logEvent(trackingEventName, trackingEventDetails).catch(() => undefined);
   }
 }

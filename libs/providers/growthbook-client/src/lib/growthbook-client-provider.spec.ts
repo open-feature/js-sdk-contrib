@@ -178,6 +178,15 @@ describe('GrowthbookClientProvider', () => {
     });
   });
   describe('track', () => {
+    it('handles a rejected logEvent instead of leaking an unhandled rejection', async () => {
+      jest.spyOn(GrowthBook.prototype, 'logEvent').mockRejectedValue(new Error('ingest down'));
+
+      expect(() => ofClient.track('purchase', { value: 42 })).not.toThrow();
+
+      // Flush microtasks so an unhandled rejection would surface and fail the run.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
     it('forwards the event to GrowthBook', () => {
       const logEvent = jest.spyOn(GrowthBook.prototype, 'logEvent').mockResolvedValue(undefined);
 
