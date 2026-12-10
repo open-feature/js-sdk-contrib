@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.4](https://github.com/open-feature/js-sdk-contrib/compare/ofrep-web-provider-v0.4.3...ofrep-web-provider-v0.4.4) (2026-12-10)
+
+
+### 🐛 Bug Fixes
+
+* **ofrep-web:** decide failed context change outcome via the cache key ([#1675](https://github.com/open-feature/js-sdk-contrib/issues/1675)) ([9572c5f](https://github.com/open-feature/js-sdk-contrib/commit/9572c5f8c06fa776b11baa81df514b98b60e2472))
+
+
+### ✨ New Features
+
+* **go-feature-flag-web:** allow SSE connection ([#1590](https://github.com/open-feature/js-sdk-contrib/issues/1590)) ([533486f](https://github.com/open-feature/js-sdk-contrib/commit/533486f5049fed85b877c6669a791ff6ad39097f))
+
 ## [0.4.3](https://github.com/open-feature/js-sdk-contrib/compare/ofrep-web-provider-v0.4.2...ofrep-web-provider-v0.4.3) (2026-08-10)
 
 
