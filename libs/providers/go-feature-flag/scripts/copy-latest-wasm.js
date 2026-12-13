@@ -8,7 +8,7 @@ const { execSync } = require('child_process');
  * Script to copy the go-feature-flag WASM evaluation module
  * This replaces the hardcoded version approach with a configurable one
  */
-const TARGET_WASM_VERSION = '0.3.1';
+const TARGET_WASM_VERSION = '0.3.2';
 
 function copyWasmFile() {
   try {
