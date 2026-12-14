@@ -2,7 +2,7 @@
  * The OpenFeature Provider Conformance Suite against the Flagsmith **JavaScript** provider.
  *
  * The backend, and how the four language adoptions compare against it, are documented once in
- * https://github.com/aepfli/flagsmith-tck-testbed rather than restated in each adoption.
+ * https://github.com/Flagsmith/flagsmith-tck-testbed rather than restated in each adoption.
  */
 import { join } from 'node:path';
 import { Capability, KnownDeviation, runContainerizedProviderTck } from '@openfeature/tck';
