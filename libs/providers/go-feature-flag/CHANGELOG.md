@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.1](https://github.com/open-feature/js-sdk-contrib/compare/go-feature-flag-provider-v2.3.0...go-feature-flag-provider-v2.3.1) (2026-12-13)
+
+
+### 🐛 Bug Fixes
+
+* **go-feature-flag:** update wasm_exec.js for TinyGo 0.45 + Bump wasm to 0.3.2 ([#1682](https://github.com/open-feature/js-sdk-contrib/issues/1682)) ([9febce2](https://github.com/open-feature/js-sdk-contrib/commit/9febce21207d1d4496a20969faa6b11e21a4ad73))
+
 ## [2.3.0](https://github.com/open-feature/js-sdk-contrib/compare/go-feature-flag-provider-v2.2.0...go-feature-flag-provider-v2.3.0) (2026-11-17)
 
 

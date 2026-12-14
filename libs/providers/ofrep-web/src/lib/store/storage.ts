@@ -56,8 +56,8 @@ export class Storage {
     return this._disabled;
   }
 
-  private async _cacheKeyMaterial(context: EvaluationContext): Promise<string> {
-    const auth = await this._getAuthCredential();
+  private async _cacheKeyMaterial(context: EvaluationContext, auth?: string): Promise<string> {
+    auth ??= await this._getAuthCredential();
     return this._cacheKeyGenerator({
       url: this._baseUrl,
       auth: auth === '[]' ? undefined : auth,
@@ -102,6 +102,19 @@ export class Storage {
     const lo = fnv1a32(input, 0x811c9dc5);
     const hi = fnv1a32(input, 0x27d4eb2f);
     return lo.toString(16).padStart(8, '0') + hi.toString(16).padStart(8, '0');
+  }
+
+  /**
+   * Whether two contexts share an ADR-0009 cache key.
+   * Works in every cache mode, since it doesn't touch local storage.
+   */
+  async hasSameCacheKey(oldContext: EvaluationContext, newContext: EvaluationContext): Promise<boolean> {
+    const auth = await this._getAuthCredential();
+    const [oldKey, newKey] = await Promise.all([
+      this._cacheKeyMaterial(oldContext, auth),
+      this._cacheKeyMaterial(newContext, auth),
+    ]);
+    return oldKey === newKey;
   }
 
   private _formatStorageKey(cacheKeyHash: string): string {

@@ -1,6 +1,6 @@
 {
   "name": "@openfeature/flipt-provider",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "repository": {
     "type": "git",
     "url": "https://github.com/open-feature/js-sdk-contrib.git",
@@ -14,8 +14,7 @@
     "current-version": "echo $npm_package_version"
   },
   "peerDependencies": {
-    "@openfeature/server-sdk": "^1.13.0",
-    "@flipt-io/flipt": "^1.2.0"
-  },
-  "dependencies": {}
+    "@flipt-io/flipt": "^1.5.1",
+    "@openfeature/server-sdk": "^1.13.0"
+  }
 }
