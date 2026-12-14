@@ -182,16 +182,13 @@ export class DebounceHook implements BaseHook {
     try {
       const maybePromiseOrContext = hookCallback.call(this.innerHook);
       if (this.isPromise(maybePromiseOrContext)) {
-        // async hook result; cache after promise resolves
-        maybePromiseOrContext
-          .then((maybeContext) => {
-            this.cacheSuccess(cacheKey, stage, got, maybeContext);
-            return maybeContext;
-          })
-          .catch((error) => {
-            this.cacheError(cacheKey, stage, got, error);
-            throw error;
-          });
+        // async hook result; cache after the promise settles.
+        // the caller receives (and handles) the original promise, so this side chain must not reject,
+        // otherwise a failing inner hook would surface as an unhandled rejection.
+        maybePromiseOrContext.then(
+          (maybeContext) => this.cacheSuccess(cacheKey, stage, got, maybeContext),
+          (error) => this.cacheError(cacheKey, stage, got, error),
+        );
       } else {
         // sync hook result; cache now
         this.cacheSuccess(cacheKey, stage, got, maybePromiseOrContext);
