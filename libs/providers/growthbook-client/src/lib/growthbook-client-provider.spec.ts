@@ -50,11 +50,46 @@ describe('GrowthbookClientProvider', () => {
   describe('initialize', () => {
     const provider = new GrowthbookClientProvider(growthbookContextMock);
 
-    it('should call growthbook initialize function with correct arguments', async () => {
-      const evalContext = { deviceId: 5 };
+    it('layers the global evaluation context over the constructor attributes', async () => {
       await provider.initialize({ deviceId: 5 });
 
-      expect(provider['_client']?.setAttributes).toHaveBeenCalledWith(evalContext);
+      expect(provider['_client']?.setAttributes).toHaveBeenCalledWith({ id: 1, deviceId: 5 });
+    });
+  });
+
+  describe('onContextChange', () => {
+    it('keeps constructor attributes and drops keys absent from the new context', async () => {
+      const provider = new GrowthbookClientProvider({
+        ...growthbookContextMock,
+        attributes: { deviceId: 'device-123', country: 'CA' },
+      });
+      await provider.initialize();
+
+      await provider.onContextChange({ targetingKey: 'user-1', plan: 'pro' }, { targetingKey: 'user-2' });
+
+      // Constructor attributes survive; `plan` (only in the old context) does not.
+      expect(provider['_client']?.setAttributes).toHaveBeenLastCalledWith({
+        deviceId: 'device-123',
+        country: 'CA',
+        targetingKey: 'user-2',
+        id: 'user-2',
+      });
+    });
+
+    it('lets the evaluation context override a constructor attribute of the same name', async () => {
+      const provider = new GrowthbookClientProvider({
+        ...growthbookContextMock,
+        attributes: { country: 'CA' },
+      });
+      await provider.initialize();
+
+      await provider.onContextChange({}, { targetingKey: 'user-2', country: 'US' });
+
+      expect(provider['_client']?.setAttributes).toHaveBeenLastCalledWith({
+        country: 'US',
+        targetingKey: 'user-2',
+        id: 'user-2',
+      });
     });
   });
 
