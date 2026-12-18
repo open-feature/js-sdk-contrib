@@ -42,6 +42,7 @@ Options can be defined in the constructor or as environment variables. Construct
 | maxCacheSize          | FLAGD_MAX_CACHE_SIZE           | int                | 1000                                                           |                                                  |
 | defaultAuthority      | FLAGD_DEFAULT_AUTHORITY        | string             | -                                                              | rpc, in-process                                  |
 | keepAliveTime         | FLAGD_KEEP_ALIVE_TIME_MS       | number             | 0                                                              | rpc, in-process                                  |
+| grpcClientOptions     | -                              | object             | -                                                              | rpc, in-process                                  |
 | retryBackoffMs        | FLAGD_RETRY_BACKOFF_MS         | int                | 1000                                                           | in-process                                       |
 | retryBackoffMaxMs     | FLAGD_RETRY_BACKOFF_MAX_MS     | int                | 120000                                                         | in-process                                       |
 | retryGracePeriod      | FLAGD_RETRY_GRACE_PERIOD       | int                | 5                                                              |                                                  |
@@ -197,6 +198,22 @@ OpenFeature.setProvider(
   new FlagdProvider({
     resolverType: 'in-process',
     keepAliveTime: 30000, // Send keepalive ping every 30 seconds
+  }),
+);
+```
+
+### gRPC Client Options (optional)
+
+Any [gRPC channel option](https://grpc.github.io/grpc/core/group__grpc__arg__keys.html) can be passed to the underlying `@grpc/grpc-js` client with `grpcClientOptions`.
+This only applies to RPC and in-process resolvers.
+These options take precedence over the ones derived from other provider options (e.g. `keepAliveTime`, `defaultAuthority`) and over the provider's default `grpc.service_config` (retry policy).
+
+```ts
+OpenFeature.setProvider(
+  new FlagdProvider({
+    grpcClientOptions: {
+      'grpc.service_config_disable_resolution': 1,
+    },
   }),
 );
 ```

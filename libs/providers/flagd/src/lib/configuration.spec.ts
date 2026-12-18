@@ -35,6 +35,12 @@ describe('Configuration', () => {
     });
   });
 
+  it('should preserve grpcClientOptions', () => {
+    const grpcClientOptions = { 'grpc.service_config_disable_resolution': 1 };
+    expect(getConfig({ grpcClientOptions }).grpcClientOptions).toEqual(grpcClientOptions);
+    expect(getConfig().grpcClientOptions).toBeUndefined();
+  });
+
   it('should override defaults with environment variables', () => {
     const host = 'dev';
     const port = 8080;
