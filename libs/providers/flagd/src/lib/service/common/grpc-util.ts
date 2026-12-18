@@ -75,7 +75,8 @@ export function buildClientOptions(config: Config): ClientOptions {
     }
   }
 
-  return options;
+  // user-supplied options are applied last so they take precedence
+  return { ...options, ...config.grpcClientOptions };
 }
 
 /**
