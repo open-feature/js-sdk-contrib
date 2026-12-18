@@ -139,6 +139,14 @@ describe('buildClientOptions', () => {
       expect(buildClientOptions(config)['grpc.service_config']).toBe('{}');
     });
 
+    it('should ignore undefined values and keep the default grpc.service_config', () => {
+      const config: Config = {
+        ...baseConfig,
+        grpcClientOptions: { 'grpc.service_config': undefined, 'grpc.max_receive_message_length': undefined },
+      };
+      expect(buildClientOptions(config)).toEqual(buildClientOptions(baseConfig));
+    });
+
     it('should not mutate the supplied options', () => {
       const grpcClientOptions = { 'grpc.service_config_disable_resolution': 1 };
       buildClientOptions({ ...baseConfig, grpcClientOptions });

@@ -75,8 +75,11 @@ export function buildClientOptions(config: Config): ClientOptions {
     }
   }
 
-  // user-supplied options are applied last so they take precedence
-  return { ...options, ...config.grpcClientOptions };
+  // user-supplied options are applied last so they take precedence (undefined values are ignored)
+  const userOptions = Object.fromEntries(
+    Object.entries(config.grpcClientOptions ?? {}).filter(([, value]) => value !== undefined),
+  );
+  return { ...options, ...userOptions };
 }
 
 /**
