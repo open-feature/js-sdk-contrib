@@ -84,10 +84,21 @@ describe('Environment Variable Provider', () => {
       });
     });
 
-    it('should return the default value because the value was the wrong type', async () => {
-      process.env['NUM_VALUE'] = 'invalid';
-      await expect(envVarProvider.resolveBooleanEvaluation('num-value')).rejects.toThrow(ParseError);
+    it('should return 1000 for exponent notation', async () => {
+      process.env['NUM_VALUE'] = '1e3';
+      await expect(envVarProvider.resolveNumberEvaluation('num-value')).resolves.toMatchObject({
+        reason: 'STATIC',
+        value: 1000,
+      });
     });
+
+    it.each(['invalid', '12abc', '1,000', ' '])(
+      "should return the default value because '%s' is not a number",
+      async (value) => {
+        process.env['NUM_VALUE'] = value;
+        await expect(envVarProvider.resolveNumberEvaluation('num-value')).rejects.toThrow(ParseError);
+      },
+    );
   });
 
   describe('resolveStringEvaluation', () => {
