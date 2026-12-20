@@ -205,6 +205,34 @@ describe('aws-ssm-provider.ts - AwsSsmProvider', () => {
     });
   });
 
+  describe('caching', () => {
+    it.each([
+      ['resolveBooleanEvaluation', 'getBooleanValue', true, false],
+      ['resolveStringEvaluation', 'getStringValue', 'value', 'default'],
+      ['resolveNumberEvaluation', 'getNumberValue', 489, -1],
+      ['resolveObjectEvaluation', 'getObjectValue', { default: true }, {}],
+    ] as const)('%s should cache the value it resolves', async (method, serviceMethod, value, defaultValue) => {
+      const spy = jest.spyOn(provider.service, serviceMethod).mockResolvedValue({
+        value,
+        reason: StandardResolutionReasons.STATIC,
+      });
+      const resolve = provider[method].bind(provider) as (
+        flagKey: string,
+        defaultValue: unknown,
+        context: object,
+      ) => Promise<unknown>;
+
+      await resolve('test-cache', defaultValue, {});
+      const result = await resolve('test-cache', defaultValue, {});
+
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({
+        value,
+        reason: StandardResolutionReasons.CACHED,
+      });
+    });
+  });
+
   afterEach(() => {
     provider.cache.clear();
     jest.clearAllMocks();
