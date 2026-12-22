@@ -58,6 +58,21 @@ describe('buildClientOptions', () => {
     retryBackoffMaxMs: 200,
   };
 
+  it('leaves the transport receive limit unchanged when omitted', () => {
+    expect(buildClientOptions(baseConfig)).not.toHaveProperty(['grpc.max_receive_message_length']);
+  });
+
+  it.each([1, 4 * 1024 * 1024, 8 * 1024 * 1024, 2_147_483_647])('accepts receive limit %s', (limit) => {
+    expect(buildClientOptions({ ...baseConfig, maxInboundMessageSize: limit })).toHaveProperty(
+      ['grpc.max_receive_message_length'],
+      limit,
+    );
+  });
+
+  it.each([0, -1, 1.5, NaN, Infinity, 2_147_483_648])('rejects receive limit %s', (limit) => {
+    expect(() => buildClientOptions({ ...baseConfig, maxInboundMessageSize: limit })).toThrow(RangeError);
+  });
+
   it('should only return retry policy when no relevant options are set', () => {
     expect(Object.keys(buildClientOptions(baseConfig)).length).toBe(1);
     expect(Object.keys(buildClientOptions(baseConfig))).toEqual(['grpc.service_config']);
@@ -71,6 +86,12 @@ describe('buildClientOptions', () => {
       expected: 'test-authority',
     },
     { configKey: 'keepAliveTime', value: 10000, grpcKey: 'grpc.keepalive_time_ms', expected: 10000 },
+    {
+      configKey: 'maxInboundMessageSize',
+      value: 12 * 1024 * 1024,
+      grpcKey: 'grpc.max_receive_message_length',
+      expected: 12 * 1024 * 1024,
+    },
   ])('should include $configKey when set to valid value', ({ configKey, value, grpcKey, expected }) => {
     const config = { ...baseConfig, [configKey]: value };
     expect(buildClientOptions(config)).toMatchObject({ [grpcKey]: expected });

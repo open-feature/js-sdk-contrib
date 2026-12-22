@@ -42,6 +42,7 @@ Options can be defined in the constructor or as environment variables. Construct
 | maxCacheSize          | FLAGD_MAX_CACHE_SIZE           | int                | 1000                                                           |                                                  |
 | defaultAuthority      | FLAGD_DEFAULT_AUTHORITY        | string             | -                                                              | rpc, in-process                                  |
 | keepAliveTime         | FLAGD_KEEP_ALIVE_TIME_MS       | number             | 0                                                              | rpc, in-process                                  |
+| maxInboundMessageSize | -                              | int                | 4 MiB (grpc-js default)                                        | 1 through 2,147,483,647 bytes; rpc, in-process   |
 | retryBackoffMs        | FLAGD_RETRY_BACKOFF_MS         | int                | 1000                                                           | in-process                                       |
 | retryBackoffMaxMs     | FLAGD_RETRY_BACKOFF_MAX_MS     | int                | 120000                                                         | in-process                                       |
 | retryGracePeriod      | FLAGD_RETRY_GRACE_PERIOD       | int                | 5                                                              |                                                  |
@@ -200,6 +201,19 @@ OpenFeature.setProvider(
   }),
 );
 ```
+
+### gRPC receive limit
+
+Both RPC and in-process resolvers accept an optional `maxInboundMessageSize` in bytes:
+
+```typescript
+new FlagdProvider({ resolverType: 'in-process', maxInboundMessageSize: 12 * 1024 * 1024 });
+```
+
+This limits each received serialized protobuf message, rather than the total stream size.
+Omitting the option retains the grpc-js default of 4 MiB. Explicit values must be integers
+from 1 through 2,147,483,647. Larger limits can increase client memory use. No environment
+variable is introduced by this change.
 
 ### Retry Grace Period (optional)
 

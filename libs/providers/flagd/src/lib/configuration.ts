@@ -49,6 +49,13 @@ export interface Config {
   certPath?: string;
 
   /**
+   * Maximum received gRPC message size in bytes, including protobuf overhead.
+   * Applies to RPC and in-process resolvers. Must be an integer from 1 through 2147483647.
+   * Omit to retain the grpc-js default (4 MiB). Larger values can increase memory use.
+   */
+  maxInboundMessageSize?: number;
+
+  /**
    * Custom gRPC channel credentials, such as mutual TLS (mTLS) credentials, used by the rpc and in-process resolvers.
    *
    * Mutually exclusive with `tls` and `certPath`, and takes precedence over the `FLAGD_TLS` and

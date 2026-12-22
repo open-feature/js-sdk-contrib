@@ -53,6 +53,7 @@ const CONFIG_TO_GRPC_OPTIONS: {
   condition?: (value: unknown) => boolean;
 }[] = [
   { configKey: 'defaultAuthority', grpcKey: 'grpc.default_authority' },
+  { configKey: 'maxInboundMessageSize', grpcKey: 'grpc.max_receive_message_length' },
   { configKey: 'keepAliveTime', grpcKey: 'grpc.keepalive_time_ms', condition: (time) => Number(time) > 0 },
 ];
 
@@ -60,6 +61,10 @@ const CONFIG_TO_GRPC_OPTIONS: {
  * Builds gRPC client options from config.
  */
 export function buildClientOptions(config: Config): ClientOptions {
+  const limit = config.maxInboundMessageSize;
+  if (limit !== undefined && (!Number.isInteger(limit) || limit <= 0 || limit > 2_147_483_647)) {
+    throw new RangeError('maxInboundMessageSize must be an integer from 1 through 2147483647 bytes');
+  }
   const options: Partial<ClientOptions> = {
     'grpc.service_config': buildRetryPolicy(
       ['flagd.evaluation.v1.Service', 'flagd.evaluation.v2.Service', 'flagd.sync.v1.FlagSyncService'],
