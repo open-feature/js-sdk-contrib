@@ -68,4 +68,11 @@ export const eventSteps: Steps =
       };
       await waitFor(() => expect(state.assertedEvents.find(hasFlag)).toBeDefined(), { timeout: DEFAULT_TIMEOUT_MS });
     });
+
+    then(/^the flag(?: with key "(.*)")? should not be part of the event payload$/, async (key?: string) => {
+      const change = state.assertedEvents.find((value) => value.type == 'change');
+      expect(change).toBeDefined();
+      const flagsChanged = (change?.details as { flagsChanged?: string[] } | undefined)?.flagsChanged;
+      expect(flagsChanged ?? []).not.toContain(key || state.flag?.name);
+    });
   };
