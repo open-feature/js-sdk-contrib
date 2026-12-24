@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.18.1](https://github.com/open-feature/js-sdk-contrib/compare/flagd-provider-v0.18.0...flagd-provider-v0.18.1) (2026-12-24)
+
+
+### 🐛 Bug Fixes
+
+* **flagd:** preserve sub-second precision in `gRPC` retry backoff ([#1663](https://github.com/open-feature/js-sdk-contrib/issues/1663)) ([f0842fb](https://github.com/open-feature/js-sdk-contrib/commit/f0842fb5a6cbbe58e8ce020975e5a3910e202dee))
+
+
+### ✨ New Features
+
+* **flagd-core:** add resolve operator ([#1669](https://github.com/open-feature/js-sdk-contrib/issues/1669)) ([19cc759](https://github.com/open-feature/js-sdk-contrib/commit/19cc7590ee7cdbaa13df28354dd5122b2fd4ec2d))
+
 ## [0.18.0](https://github.com/open-feature/js-sdk-contrib/compare/flagd-provider-v0.17.0...flagd-provider-v0.18.0) (2026-10-22)
 
 
