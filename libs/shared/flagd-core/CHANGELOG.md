@@ -3,6 +3,17 @@
 ## [5.1.0](https://github.com/open-feature/js-sdk-contrib/compare/flagd-core-v5.0.0...flagd-core-v5.1.0) (2026-12-24)
 
 
+### `resolve` targeting operator
+
+This release adds support for `resolve`, a terminal targeting operator: wherever a rule would return a variant name, it can return `resolve` instead, ending evaluation with that variant plus a custom reason and metadata ([ADR](https://github.com/open-feature/flagd/blob/main/docs/architecture-decisions/targeting-variant-metadata.md)).
+
+Currently every rule-driven result reports `TARGETING_MATCH`, so consumers can't tell which branch of a rule fired, or why. With `resolve`, each branch can say so, e.g. reason `BETA_TESTER` with `details: "internal beta list"`.
+
+> [!IMPORTANT]
+> Upgrade flagd and all in-process providers before using `resolve` in flag configurations. Older versions don't support it, and fail to evaluate flags that use it.
+
+See [flagd/#2090](https://github.com/open-feature/flagd/issues/2090) for the supported versions.
+
 ### ✨ New Features
 
 * **flagd-core:** add resolve operator ([#1669](https://github.com/open-feature/js-sdk-contrib/issues/1669)) ([19cc759](https://github.com/open-feature/js-sdk-contrib/commit/19cc7590ee7cdbaa13df28354dd5122b2fd4ec2d))
