@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.1.0](https://github.com/open-feature/js-sdk-contrib/compare/flagd-core-v5.0.0...flagd-core-v5.1.0) (2026-12-24)
+
+
+### ✨ New Features
+
+* **flagd-core:** add resolve operator ([#1669](https://github.com/open-feature/js-sdk-contrib/issues/1669)) ([19cc759](https://github.com/open-feature/js-sdk-contrib/commit/19cc7590ee7cdbaa13df28354dd5122b2fd4ec2d))
+
 ## [5.0.0](https://github.com/open-feature/js-sdk-contrib/compare/flagd-core-v4.0.1...flagd-core-v5.0.0) (2026-10-15)
 
 
