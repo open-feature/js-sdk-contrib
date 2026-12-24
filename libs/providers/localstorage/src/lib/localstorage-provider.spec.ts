@@ -72,8 +72,16 @@ describe('LocalStorage Provider', () => {
       });
     });
 
-    it('should throw because the value was the wrong type', () => {
-      localStorage.setItem('openfeature.num-value', 'invalid');
+    it('should return a number in exponent notation', () => {
+      localStorage.setItem('openfeature.num-value', '1e3');
+      expect(localStorageProvider.resolveNumberEvaluation('num-value')).toMatchObject({
+        reason: 'STATIC',
+        value: 1000,
+      });
+    });
+
+    it.each(['invalid', '12abc', '1,000', '', ' '])("should throw because '%s' is not a number", (value) => {
+      localStorage.setItem('openfeature.num-value', value);
       expect(() => localStorageProvider.resolveNumberEvaluation('num-value')).toThrow(ParseError);
     });
 
