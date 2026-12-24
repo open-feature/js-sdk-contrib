@@ -107,19 +107,19 @@ describe('buildRetryPolicy', () => {
       name: [{ service: 'service.A' }, { service: 'service.B' }],
       retryPolicy: {
         maxAttempts: 4,
-        initialBackoff: '2.00s',
-        maxBackoff: '60.00s',
+        initialBackoff: '2.000s',
+        maxBackoff: '60.000s',
         backoffMultiplier: 2,
         retryableStatusCodes: ['UNAVAILABLE', 'UNKNOWN'],
       },
     });
   });
 
-  it('should preserve sub-second precision in backoff durations', () => {
-    const result = JSON.parse(buildRetryPolicy(['service.A'], 400, 1500));
+  it('should preserve millisecond precision in backoff durations', () => {
+    const result = JSON.parse(buildRetryPolicy(['service.A'], 4, 1500));
 
-    expect(result.methodConfig[0].retryPolicy.initialBackoff).toBe('0.40s');
-    expect(result.methodConfig[0].retryPolicy.maxBackoff).toBe('1.50s');
+    expect(result.methodConfig[0].retryPolicy.initialBackoff).toBe('0.004s');
+    expect(result.methodConfig[0].retryPolicy.maxBackoff).toBe('1.500s');
   });
 });
 

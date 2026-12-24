@@ -95,8 +95,8 @@ export const buildRetryPolicy = (
 
   const retryPolicy = {
     maxAttempts: 4,
-    initialBackoff: `${(initialBackoff / 1000).toFixed(2)}s`,
-    maxBackoff: `${(maxBackoff / 1000).toFixed(2)}s`,
+    initialBackoff: `${(initialBackoff / 1000).toFixed(3)}s`,
+    maxBackoff: `${(maxBackoff / 1000).toFixed(3)}s`,
     backoffMultiplier: 2,
     retryableStatusCodes: [statusName(status.UNAVAILABLE), statusName(status.UNKNOWN)],
   };
