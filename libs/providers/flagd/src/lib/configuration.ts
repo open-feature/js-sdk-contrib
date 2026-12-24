@@ -1,5 +1,5 @@
 import { DEFAULT_MAX_BACKOFF_MS, DEFAULT_MAX_CACHE_SIZE, DEFAULT_RETRY_GRACE_PERIOD } from './constants';
-import type { ChannelCredentials } from '@grpc/grpc-js';
+import type { ChannelCredentials, ClientOptions } from '@grpc/grpc-js';
 import type { EvaluationContext } from '@openfeature/server-sdk';
 
 export type CacheOption = 'lru' | 'disabled';
@@ -117,6 +117,17 @@ export interface Config {
    * @default 0
    */
   keepAliveTime?: number;
+
+  /**
+   * Additional raw gRPC client (channel) options, passed as-is to the underlying `@grpc/grpc-js` client.
+   * Only applies to RPC and in-process resolvers.
+   *
+   * Options set here take precedence over the ones derived from other provider options
+   * (e.g. `keepAliveTime`, `defaultAuthority`) and over the provider's default `grpc.service_config` (retry policy).
+   *
+   * @example { 'grpc.service_config_disable_resolution': 1 }
+   */
+  grpcClientOptions?: ClientOptions;
 
   /**
    * List of gRPC fatal status codes that should cause the provider to fail without retrying.

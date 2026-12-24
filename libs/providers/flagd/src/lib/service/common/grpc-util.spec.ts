@@ -96,6 +96,63 @@ describe('buildClientOptions', () => {
       ),
     });
   });
+
+  describe('grpcClientOptions', () => {
+    const defaultServiceConfig = buildRetryPolicy(
+      ['flagd.evaluation.v1.Service', 'flagd.evaluation.v2.Service', 'flagd.sync.v1.FlagSyncService'],
+      100,
+      200,
+    );
+
+    it('should pass through grpc.service_config_disable_resolution', () => {
+      const config: Config = { ...baseConfig, grpcClientOptions: { 'grpc.service_config_disable_resolution': 1 } };
+      expect(buildClientOptions(config)).toEqual({
+        'grpc.service_config': defaultServiceConfig,
+        'grpc.service_config_disable_resolution': 1,
+      });
+    });
+
+    it('should pass through arbitrary options', () => {
+      const config: Config = { ...baseConfig, grpcClientOptions: { 'grpc.max_receive_message_length': 1024 } };
+      expect(buildClientOptions(config)).toMatchObject({ 'grpc.max_receive_message_length': 1024 });
+    });
+
+    it('should leave options unchanged when empty', () => {
+      expect(buildClientOptions({ ...baseConfig, grpcClientOptions: {} })).toEqual(buildClientOptions(baseConfig));
+    });
+
+    it('should take precedence over options derived from other config', () => {
+      const config: Config = {
+        ...baseConfig,
+        defaultAuthority: 'from-config',
+        keepAliveTime: 5000,
+        grpcClientOptions: { 'grpc.default_authority': 'from-grpc-options', 'grpc.keepalive_time_ms': 1000 },
+      };
+      expect(buildClientOptions(config)).toMatchObject({
+        'grpc.default_authority': 'from-grpc-options',
+        'grpc.keepalive_time_ms': 1000,
+      });
+    });
+
+    it('should allow overriding the default grpc.service_config', () => {
+      const config: Config = { ...baseConfig, grpcClientOptions: { 'grpc.service_config': '{}' } };
+      expect(buildClientOptions(config)['grpc.service_config']).toBe('{}');
+    });
+
+    it('should ignore undefined values and keep the default grpc.service_config', () => {
+      const config: Config = {
+        ...baseConfig,
+        grpcClientOptions: { 'grpc.service_config': undefined, 'grpc.max_receive_message_length': undefined },
+      };
+      expect(buildClientOptions(config)).toEqual(buildClientOptions(baseConfig));
+    });
+
+    it('should not mutate the supplied options', () => {
+      const grpcClientOptions = { 'grpc.service_config_disable_resolution': 1 };
+      buildClientOptions({ ...baseConfig, grpcClientOptions });
+      expect(grpcClientOptions).toEqual({ 'grpc.service_config_disable_resolution': 1 });
+    });
+  });
 });
 
 describe('buildRetryPolicy', () => {
