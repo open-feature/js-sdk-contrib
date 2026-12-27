@@ -33,6 +33,37 @@ describe('UnleashWebProvider', () => {
     await provider.initialize();
     expect(provider).toBeInstanceOf(UnleashWebProvider);
   });
+
+  it('should send the context passed to initialize with the first request', async () => {
+    fetchMock.resetMocks();
+    fetchMock.mockResponseOnce(JSON.stringify({ toggles: [] }));
+    const context = { userId: 'configUser', properties: { region: 'eu' } };
+    provider = new UnleashWebProvider({ url: endpoint, clientKey: 'clientsecret', appName: 'test', context }, logger);
+    await provider.initialize({ userId: 'theUserId', plan: 'pro', appName: 'anAppName', environment: 'dev' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const { searchParams } = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(Object.fromEntries(searchParams)).toEqual({
+      sessionId: expect.any(String),
+      userId: 'theUserId',
+      'properties[region]': 'eu',
+      'properties[plan]': 'pro',
+      appName: 'test',
+      environment: 'default',
+    });
+  });
+
+  it('should send the context when it is initialized again after a failed start', async () => {
+    fetchMock.resetMocks();
+    fetchMock.mockResponseOnce('{}', { status: 401 });
+    provider = new UnleashWebProvider({ url: endpoint, clientKey: 'clientsecret', appName: 'test' }, logger);
+    await provider.initialize();
+    await provider.onClose();
+
+    fetchMock.mockResponse(JSON.stringify({ toggles: [] }));
+    await provider.initialize({ userId: 'theUserId' });
+    expect(new URL(String(fetchMock.mock.calls[1][0])).searchParams.get('userId')).toBe('theUserId');
+  });
 });
 
 describe('events', () => {
