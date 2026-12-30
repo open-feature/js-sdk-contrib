@@ -178,14 +178,14 @@ describe("an adopter's tag selection", () => {
     expect(skipDisplayName(deselectedAndGated)).toBe(
       'an rpc scenario needing a capability — SKIPPED: scenario carries none of @in-process, named by includeTags',
     );
-    expect(skipDisplayName(deselectedAndGated)).not.toContain('does not declare');
+    expect(skipDisplayName(deselectedAndGated)).not.toContain('not claimed');
 
     // With the selection satisfied, the declaration is what is left to report -- so the assertion
     // above is about the order and not about the capability gate having gone missing.
     const gatedOnly = planWith(['@rpc'])('an rpc scenario needing a capability');
     expect(gatedOnly.deselectedBecause).toBeUndefined();
     expect(skipDisplayName(gatedOnly)).toBe(
-      `an rpc scenario needing a capability — SKIPPED: provider does not declare ${Capability.Stale}`,
+      `an rpc scenario needing a capability — SKIPPED: not claimed: ${Capability.Stale}`,
     );
   });
 

@@ -41,9 +41,7 @@ describe('the capability gate', () => {
     expect(objectScenarios.length).toBeGreaterThan(1);
     for (const scenario of objectScenarios) {
       expect(scenario.missing).toContain(Capability.Object);
-      expect(skipDisplayName(scenario)).toBe(
-        `${scenario.title} — SKIPPED: provider does not declare ${Capability.Object}`,
-      );
+      expect(skipDisplayName(scenario)).toBe(`${scenario.title} — SKIPPED: not claimed: ${Capability.Object}`);
     }
   });
 
@@ -131,7 +129,7 @@ describe('the capability gate', () => {
     ]);
     for (const scenario of gated) {
       expect(scenario.missing).toEqual([Capability.NumericCoercion]);
-      expect(skipDisplayName(scenario)).toContain('SKIPPED: this SDK cannot ask');
+      expect(skipDisplayName(scenario)).toContain('SKIPPED: not expressible in JavaScript:');
     }
   });
 
@@ -298,19 +296,19 @@ describe('the capability gate', () => {
 
     expect(declined.length).toBeGreaterThan(0);
     for (const scenario of declined) {
-      expect(skipDisplayName(scenario)).toContain(`SKIPPED: provider does not declare ${Capability.Object}`);
+      expect(skipDisplayName(scenario)).toContain(`SKIPPED: not claimed: ${Capability.Object}`);
     }
 
     expect(unaskable).toHaveLength(3);
     for (const scenario of unaskable) {
       expect(skipDisplayName(scenario)).toBe(
-        `${scenario.title} — SKIPPED: this SDK cannot ask ${Capability.NumericCoercion} of any ` +
-          `provider: ${inexpressibleReason(Capability.NumericCoercion)}`,
+        `${scenario.title} — SKIPPED: not expressible in JavaScript: ${Capability.NumericCoercion} -- ` +
+          `${inexpressibleReason(Capability.NumericCoercion)}`,
       );
       // The language property travels with the skip rather than sitting a lookup away in the
       // capability's documentation.
       expect(skipDisplayName(scenario)).toContain('single numeric type');
-      expect(skipDisplayName(scenario)).not.toContain('does not declare');
+      expect(skipDisplayName(scenario)).not.toContain('not claimed');
     }
   });
 
@@ -332,9 +330,9 @@ describe('the capability gate', () => {
     const name = skipDisplayName(planned);
 
     expect(planned.missing).toEqual([Capability.Object, Capability.NumericCoercion]);
-    expect(name).toContain(`provider does not declare ${Capability.Object}`);
-    expect(name).toContain(`this SDK cannot ask ${Capability.NumericCoercion}`);
-    expect(name.indexOf('does not declare')).toBeLessThan(name.indexOf('cannot ask'));
+    expect(name).toContain(`not claimed: ${Capability.Object}`);
+    expect(name).toContain(`not expressible in JavaScript: ${Capability.NumericCoercion}`);
+    expect(name.indexOf('not claimed')).toBeLessThan(name.indexOf('not expressible'));
   });
 
   it('names every capability a scenario is missing, not only the first', () => {

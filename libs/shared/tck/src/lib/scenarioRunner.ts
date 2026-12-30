@@ -95,6 +95,8 @@ export interface RunRecord {
   executed: Set<PlannedScenario>;
   /** The scenarios that failed in any attempt, with what they threw first. */
   failures: Map<PlannedScenario, unknown>;
+  /** The scenario whose body ran last, for the hooks that follow it. */
+  current?: PlannedScenario;
 }
 
 /** A Jest `describe` body, typed as jest-cucumber's `TestGroup` expects. */
@@ -191,6 +193,9 @@ export function scenarioRunner(
         // Before the body: Jest gives up on a hanging one without it ever settling, and that is a
         // scenario that ran and failed, not one that was left out.
         record?.executed.add(scenario);
+        if (record) {
+          record.current = scenario;
+        }
         try {
           await action();
         } catch (error) {
@@ -269,10 +274,10 @@ export function skipDisplayName(scenario: PlannedScenario): string {
     // Both clauses where both apply, each naming its own capabilities, because the two say different
     // things about the same scenario.
     if (undeclared.length) {
-      reasons.push(`provider does not declare ${undeclared.join(' ')}`);
+      reasons.push(`not claimed: ${undeclared.join(' ')}`);
     }
     for (const capability of inexpressible) {
-      reasons.push(`this SDK cannot ask ${capability} of any provider: ${inexpressibleReason(capability)}`);
+      reasons.push(`not expressible in JavaScript: ${capability} -- ${inexpressibleReason(capability)}`);
     }
   }
 

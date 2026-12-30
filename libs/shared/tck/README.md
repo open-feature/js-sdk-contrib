@@ -170,7 +170,7 @@ failing the run. **A scenario whose capability was not claimed is skipped, with 
 test name — never passed:**
 
 ```
-○ skipped Losing the backend makes the provider stale... — SKIPPED: provider does not declare @stale
+○ skipped Losing the backend makes the provider stale... — SKIPPED: not claimed: @stale @events
 ```
 
 What to declare is [Appendix F's rules for declaring][appendix-f], and the decision is per scenario
@@ -224,6 +224,26 @@ naming a scenario that is not a basic one. Where the specification permits the c
 capability unclaimed is the whole report. `summary` is required and the issue is not: two factories
 rather than one optional argument, an omitted URL and an untracked defect being the same value and
 very different claims.
+
+## What a run says
+
+A run tests one configuration of a provider and gives **two results**, and Jest fails when either one
+does:
+
+| result          | fails when                                                                                                      |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| **conformance** | a basic scenario failed or did not run, or one whose capabilities are all claimed, or a claim had none that ran |
+| **own tests**   | a scenario of your own failed, a step of yours is undefined, or an extension file does not load                 |
+
+Each suite file ends by saying which, whether it passed or not, with the type of backend control and
+every capability as **claimed**, **not claimed** or **not expressible** in JavaScript. A capability
+that is not claimed and has a `MUST` behind it is marked: `@lifecycle`, `@unavailable`, `@object`.
+
+"Ran" means Jest started the scenario. Only the capability gate may skip a canonical one, so `-t`,
+`it.only` or a skip of any other kind leaves a run that does not pass, and a retry or a second attempt
+does not turn a failure into a pass. **A filter that matches nothing in a file cannot be detected by
+the library**: Jest then runs no hooks and reports the file as skipped, so a CI job has to check that
+scenarios ran.
 
 ## Running it
 

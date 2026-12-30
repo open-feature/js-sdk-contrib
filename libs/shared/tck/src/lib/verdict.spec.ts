@@ -1,0 +1,118 @@
+import { Capability } from './capability';
+import { runJest } from './suiteRun.testkit';
+import { capabilityLists, judge } from './verdict';
+import type { PlannedScenario } from './scenarioRunner';
+
+const scenario = (title: string, tags: Capability[] = [], missing: Capability[] = []): PlannedScenario => ({
+  title,
+  tags,
+  missing,
+  reserved: [],
+});
+
+const at = (planned: PlannedScenario) => ({ uri: 'gherkin/f.feature', scenario: planned });
+
+describe('the verdict on a run', () => {
+  const basic = scenario('basic');
+  const claimed = scenario('claimed', [Capability.Variants]);
+  const gated = scenario('gated', [Capability.Stale], [Capability.Stale]);
+  const run = (over: Partial<Parameters<typeof judge>[0]> = {}) =>
+    judge({
+      claimed: [Capability.Variants],
+      canonical: [at(basic), at(claimed), at(gated)],
+      own: [],
+      ownFailures: [],
+      hookFailures: [],
+      record: { executed: new Set([basic, claimed]), failures: new Map() },
+      ...over,
+    });
+
+  it('passes where every basic and claimed scenario ran and none failed', () => {
+    expect(run()).toEqual({ conformance: [], own: [] });
+  });
+
+  it('fails conformance for a failed scenario, and for one that did not run', () => {
+    expect(run({ record: { executed: new Set([basic]), failures: new Map([[basic, 'x']]) } }).conformance).toEqual([
+      'failed: gherkin/f.feature: basic',
+      'did not run: gherkin/f.feature: claimed',
+      'claimed @variants, and no canonical scenario of it ran',
+    ]);
+  });
+
+  it('keeps the two results apart', () => {
+    const own = scenario('own');
+    const result = run({
+      own: [at(own)],
+      ownFailures: [{ what: 'extensions/broken.feature', error: new Error('no') }],
+      record: { executed: new Set([basic, claimed, own]), failures: new Map([[own, 'x']]) },
+    });
+
+    expect(result.conformance).toEqual([]);
+    expect(result.own).toEqual([
+      'does not load: extensions/broken.feature: Error: no',
+      'failed: gherkin/f.feature: own',
+    ]);
+  });
+
+  it('holds a failed hook against the result of the scenario it ran around', () => {
+    const own = scenario('own');
+    const result = run({
+      own: [at(own)],
+      hookFailures: [{ error: 'first', scenario: basic }, { error: 'second', scenario: own }, { error: 'third' }],
+    });
+
+    expect(result.conformance).toEqual(['a hook failed: first', 'a hook failed: third']);
+    expect(result.own).toEqual(['a hook failed: second']);
+  });
+});
+
+describe('the capability lists', () => {
+  it('sort every claimable capability into claimed, not claimed or not expressible, marking a MUST', () => {
+    const lists = capabilityLists(new Set([Capability.Variants]));
+
+    expect(lists.claimed).toEqual(['@variants']);
+    expect(lists.notClaimed).toContain('@stale');
+    expect(lists.notClaimed).toContainEqual(expect.stringMatching(/^@lifecycle \(a MUST behind it: .*2\.8\.2/));
+    expect(lists.notClaimed).toContainEqual(expect.stringMatching(/^@unavailable \(a MUST behind it: .*2\.8\.3/));
+    expect(lists.notClaimed).toContainEqual(expect.stringMatching(/^@object \(a MUST behind it: .*2\.2\.2\.1/));
+    expect(lists.notClaimed).not.toContain('@caching');
+    expect(lists.notExpressible).toEqual([expect.stringMatching(/^@numeric-coercion \(JavaScript has a single/)]);
+  });
+});
+
+describe('what a run says', () => {
+  const run = (env: NodeJS.ProcessEnv) => runJest(['fixtures/suites/claims.suite.ts'], [], env);
+
+  it('names both results, the backend control and the capabilities, also when it passes', () => {
+    const { status, output } = run({ TCK_CLAIMS: '@variants', TCK_DEVIATION: '@stale' });
+
+    expect(output).toContain('tck [claims]: conformance PASSED, own tests none');
+    expect(output).toContain('backend control: in-process');
+    expect(output).toContain('claimed: @variants');
+    expect(output).toMatch(/not claimed: .*@lifecycle \(a MUST behind it/);
+    expect(output).toMatch(/not expressible in JavaScript: @numeric-coercion/);
+    expect(output).toContain('known deviation, @stale: the fixture says so (not tracked)');
+    expect(status).toBe(0);
+  }, 60_000);
+
+  it('fails conformance for a failing basic, whatever is claimed', () => {
+    const { status, output } = run({ TCK_FAULT: 'value' });
+
+    expect(output).toContain('tck [claims]: conformance FAILED, own tests none');
+    expect(output).toContain('failed: gherkin/evaluation.feature: Resolve values');
+    expect(status).toBe(1);
+  }, 60_000);
+
+  it('fails a claimed capability that fails, and reports it as not claimed without the claim', () => {
+    const claimed = run({ TCK_CLAIMS: '@variants', TCK_FAULT: 'variant' });
+    const unclaimed = run({ TCK_FAULT: 'variant' });
+
+    expect(claimed.output).toContain('conformance FAILED');
+    expect(claimed.status).toBe(1);
+    expect(unclaimed.output).toContain('conformance PASSED');
+    expect(unclaimed.tests.map((test) => test.title)).toContain(
+      'The resolved details name the variant — SKIPPED: not claimed: @variants',
+    );
+    expect(unclaimed.status).toBe(0);
+  }, 60_000);
+});

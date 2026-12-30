@@ -20,6 +20,7 @@ import { CANONICAL_PREFIX, featureFiles, featureUri, resolveExtensionFeatures } 
 import { droppedTags } from './featureChecks';
 import type { TckOptions } from './options';
 import { eventTimeout, readyTimeout, resolveCapabilities } from './options';
+import { resolveBackendType } from './control';
 import { endScenario } from './registration';
 import type { PlannedScenario, RunRecord } from './scenarioRunner';
 import { planScenarios, scenarioRunner, unexecutedScenarios } from './scenarioRunner';
@@ -28,6 +29,8 @@ import { eventSteps } from './steps/eventSteps';
 import { flagSteps } from './steps/flagSteps';
 import { providerSteps } from './steps/providerSteps';
 import { registerSuiteUnderTest } from './underTest';
+import { describeRun, judge } from './verdict';
+import type { HookFailure, Placed } from './verdict';
 
 /** The glob matching the canonical feature files packaged with this library. */
 export const FEATURES_GLOB = join(resolveAssetDir('features'), '*.feature');
@@ -316,12 +319,12 @@ export function runProviderTck(options: TckOptions): void {
   });
 
   // A retry runs the hooks again, so a hook that failed once is remembered apart from the test.
-  const hookFailures: unknown[] = [];
+  const hookFailures: HookFailure[] = [];
   const noting = (hook: () => Promise<void>) => async (): Promise<void> => {
     try {
       await hook();
     } catch (error) {
-      hookFailures.push(error);
+      hookFailures.push({ error, scenario: record.current });
       throw error;
     }
   };
@@ -332,30 +335,19 @@ export function runProviderTck(options: TckOptions): void {
     beforeAll(() => {
       // eslint-disable-next-line no-console
       console.log(
-        `tck [${options.name}]: backend under test is ${options.control.description}; ` +
-          `declared capabilities ${[...declared].sort().join(' ') || '(none)'}` +
+        `tck [${options.name}]: backend under test is ${options.control.description}` +
           // Named rather than counted, so a scenario a reader does not recognise can be traced to
           // the adopter rather than to the shared suite.
           (extensions.length ? `; extension features ${extensions.sort().join(' ')}` : '') +
           // Beside the features it selects over, because a reader counting extension scenarios that
           // did not run needs to see that this suite asked for a subset of them.
-          (adopterFilter ? `; extension scenarios selected by ${adopterFilter}` : '') +
-          // Printed in full, next to the declaration it qualifies: a deviation exists to be read
-          // alongside the failure, and the run's output is where that is read first.
-          knownDeviations
-            .map(
-              (deviation) =>
-                `\ntck [${options.name}]: known deviation` +
-                (deviation.capability ? ` in ${deviation.capability}` : ` in '${deviation.scenario}'`) +
-                ` -- ${deviation.summary}` +
-                (deviation.issue ? ` (${deviation.issue})` : ' (not tracked upstream)'),
-            )
-            .join(''),
+          (adopterFilter ? `; extension scenarios selected by ${adopterFilter}` : ''),
       );
     });
 
     beforeEach(
       noting(async () => {
+        record.current = undefined;
         state.reset();
         await options.control.prepareScenario();
       }),
@@ -397,8 +389,36 @@ export function runProviderTck(options: TckOptions): void {
   // only if one of the block's tests runs, and the file is the block this one belongs to. Where
   // nothing in the whole file runs, no hook does, and the file is reported as skipped.
   afterAll(() => {
-    // The canonical set is the whole of a conformance claim, so a run that left part of it out has
-    // to fail. Extension scenarios are the adopter's to filter.
+    const place = (wanted: boolean): Placed[] =>
+      plans.flatMap((plan, position) =>
+        features[position].canonical === wanted
+          ? plan.map((scenario) => ({ uri: features[position].uri, scenario }))
+          : [],
+      );
+    const own = place(false);
+    const verdict = judge({
+      claimed: [...declared],
+      canonical: place(true),
+      own,
+      ownFailures,
+      hookFailures,
+      record,
+    });
+
+    // eslint-disable-next-line no-console
+    console.log(
+      describeRun({
+        name: options.name,
+        backendType: resolveBackendType(options.control),
+        claimed: declared,
+        knownDeviations,
+        own,
+        ownFailures,
+        verdict,
+      }),
+    );
+
+    // A failed scenario fails its own test. What no test shows has to fail the run here.
     const unexecuted = unexecutedScenarios(canonical, record.executed);
     if (unexecuted.length) {
       const expected = canonical.filter((scenario) => !scenario.missing.length).length;
@@ -411,7 +431,7 @@ export function runProviderTck(options: TckOptions): void {
     }
     if (hookFailures.length) {
       throw new Error(
-        `tck [${options.name}]: a hook failed, and a retry does not undo that: ${String(hookFailures[0])}`,
+        `tck [${options.name}]: a hook failed, and a retry does not undo that: ${String(hookFailures[0].error)}`,
       );
     }
   });
