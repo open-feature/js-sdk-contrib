@@ -76,6 +76,7 @@
     },
     "tck": {
       "executor": "@nx/jest:jest",
+      "cache": false,
       "outputs": ["{workspaceRoot}/coverage/libs/providers/flagd"],
       "inputs": [
         "default",
