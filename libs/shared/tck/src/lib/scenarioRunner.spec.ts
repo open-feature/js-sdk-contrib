@@ -1,6 +1,7 @@
 import { loadFeatures, parseFeature } from 'jest-cucumber';
 import { Capability, DECLARABLE_CAPABILITIES, INEXPRESSIBLE_CAPABILITIES, inexpressibleReason } from './capability';
-import { planScenarios, skipDisplayName } from './scenarioRunner';
+import { planScenarios, scenarioRunner, skipDisplayName } from './scenarioRunner';
+import type { PlannedScenario } from './scenarioRunner';
 import { FEATURES_GLOB } from './runProviderTck';
 
 /** The canonical features, with `@object` deliberately undeclared so its scenarios are gated. */
@@ -354,5 +355,29 @@ describe('the capability gate', () => {
     for (const scenario of mandatory) {
       expect(scenario.tags.filter((tag) => Object.values(Capability).includes(tag as Capability))).toEqual([]);
     }
+  });
+});
+
+describe('the record of what ran', () => {
+  it('has a scenario as soon as its body starts, so one Jest times out is not also one that did not run', () => {
+    const parsed = parseFeature('Feature: f\n\n  Scenario: hangs\n    Given a stable provider\n');
+    const [planned] = planScenarios(parsed, new Set());
+    const executed = new Set<PlannedScenario>();
+    let body: () => unknown = () => undefined;
+    const real = global.test;
+    global.test = ((_name: string, run: () => unknown) => {
+      body = run;
+    }) as unknown as typeof global.test;
+
+    try {
+      scenarioRunner(parsed.title, [planned], executed).test('hangs', () => new Promise<void>(() => undefined));
+    } finally {
+      global.test = real;
+    }
+
+    // Jest gives up on a body without its promise ever settling, so nothing after it can be relied on.
+    void body();
+
+    expect([...executed]).toEqual([planned]);
   });
 });

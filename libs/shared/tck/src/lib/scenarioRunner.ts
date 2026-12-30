@@ -99,7 +99,7 @@ type ScenarioAction = (...args: unknown[]) => void | Promise<void> | undefined;
  * shows no reason at all. The harness composes the name itself, at the point jest-cucumber makes the
  * `test.skip` call.
  *
- * `executed` collects the scenarios whose body ran, passing or failing, for {@link unexecutedScenarios}.
+ * `executed` collects the scenarios whose body started, for {@link unexecutedScenarios}.
  *
  * A scenario carrying a reserved tag is defined as a failing test, whether or not it would have been
  * skipped: it claims a capability nobody can declare, so it can neither pass nor be withheld.
@@ -160,11 +160,10 @@ export function scenarioRunner(
     test(
       title,
       async () => {
-        try {
-          await action();
-        } finally {
-          executed?.add(scenario);
-        }
+        // Before the body: Jest gives up on a hanging one without it ever settling, and that is a
+        // scenario that ran and failed, not one that was left out.
+        executed?.add(scenario);
+        await action();
       },
       timeout,
     );
