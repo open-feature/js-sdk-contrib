@@ -2,7 +2,7 @@ import type { IJestLike, loadFeature } from 'jest-cucumber';
 import type { AdopterTagSelection } from './adopterTags';
 import { adopterSkipReason } from './adopterTags';
 import type { Capability } from './capability';
-import { capabilityForTag, inexpressibleReason, isInexpressible } from './capability';
+import { capabilityForTag, inexpressibleReason, isInexpressible, isReserved } from './capability';
 
 /** What `loadFeature` hands back. jest-cucumber does not export the type, so it is derived. */
 type ParsedFeature = ReturnType<typeof loadFeature>;
@@ -16,6 +16,11 @@ export interface PlannedScenario {
   tags: string[];
   /** The capabilities gating this scenario that the provider does not have; empty means it runs. */
   missing: Capability[];
+  /**
+   * The reserved capabilities it is tagged with, which fails it: see {@link scenarioRunner}. Only an
+   * extension scenario can get that far with one, a canonical one failing the whole run.
+   */
+  reserved: Capability[];
   /**
    * Why the adopter's own tag selection deselects this scenario, or `undefined` where it does not.
    *
@@ -64,6 +69,7 @@ export function planScenarios(
       title: scenario.title,
       tags,
       missing,
+      reserved: tags.map(capabilityForTag).filter((c): c is Capability => c !== undefined && isReserved(c)),
       // Planned alongside the capability gate because a scenario can be skipped by each for its own
       // reason, and the name it is reported under has to carry both.
       deselectedBecause: selection ? adopterSkipReason(tags, selection) : undefined,
@@ -94,6 +100,9 @@ type ScenarioAction = (...args: unknown[]) => void | Promise<void> | undefined;
  * `test.skip` call.
  *
  * `executed` collects the scenarios whose body ran, passing or failing, for {@link unexecutedScenarios}.
+ *
+ * A scenario carrying a reserved tag is defined as a failing test, whether or not it would have been
+ * skipped: it claims a capability nobody can declare, so it can neither pass nor be withheld.
  */
 export function scenarioRunner(
   featureTitle: string,
@@ -133,8 +142,21 @@ export function scenarioRunner(
     return scenario;
   };
 
+  const refuseReserved = (scenario: PlannedScenario): void => {
+    test(scenario.title, () => {
+      throw new Error(
+        `tck: '${scenario.title}' carries ${scenario.reserved.join(' ')}, which is reserved: no capability ` +
+          `can be declared for it, so nothing gates the scenario. Use a tag of your own.`,
+      );
+    });
+  };
+
   const testScenario = (title: string, action: ScenarioAction, timeout?: number): void => {
     const scenario = next(title);
+    if (scenario.reserved.length) {
+      refuseReserved(scenario);
+      return;
+    }
     test(
       title,
       async () => {
@@ -150,6 +172,10 @@ export function scenarioRunner(
 
   const skipScenario = (title: string, action: ScenarioAction, timeout?: number): void => {
     const scenario = next(title);
+    if (scenario.reserved.length) {
+      refuseReserved(scenario);
+      return;
+    }
 
     // Never invoked; passed on so Jest reports a skipped scenario rather than an empty test.
     test.skip(skipDisplayName(scenario), async () => action(), timeout);
@@ -190,40 +216,33 @@ export function unexecutedScenarios(
  * A scenario is gated by *every* capability tag that applies to it, so both clauses are emitted when
  * both apply, each naming its own capabilities.
  *
- * **The reasons are tiered, narrowest applicability last**, and the applicable tier reports alone:
+ * **The reasons are tiered**, and the first applicable tier reports alone:
  *
- *  1. Hard vocabulary checks — a reserved tag, or a canonical tag this library does not know — fail
- *     the whole run, and so precede everything here. They live in `runProviderTck`, over the whole
- *     plan rather than over what ran, which is why no skip below can mask one.
- *  2. A capability this SDK cannot express. Permanent, language-wide, and nothing to do with this
- *     adoption, so it never loses to anything an adoption configured.
- *  3. The adopter's own tag selection.
- *  4. The capability declaration.
+ *  1. Hard vocabulary checks fail instead of skipping, so they precede everything here: a canonical
+ *     tag that is reserved or unknown fails the whole run, and a reserved tag on an extension
+ *     scenario fails that scenario.
+ *  2. The adopter's own tag selection.
+ *  3. The capabilities: those the provider did not declare and those this SDK cannot express.
  *
- * Three above four is the ordering that matters: a scenario the adoption *deselected* is not a
- * capability the provider *withheld*. Reporting the declaration first would make a conformance
- * report say the provider declined something this suite never put to it.
+ * Two above three is the ordering that matters: a scenario the adoption *deselected* was never put
+ * to anything, so there is no capability to report as withheld or as unaskable.
  */
 export function skipDisplayName(scenario: PlannedScenario): string {
   const undeclared = scenario.missing.filter((capability) => !isInexpressible(capability));
   const inexpressible = scenario.missing.filter(isInexpressible);
 
   const reasons: string[] = [];
-  if (inexpressible.length) {
-    // Tier 2, and with it the whole capability picture: the undeclared clause stays alongside, each
-    // naming its own capabilities, because the two say different things about the same scenario.
+  if (scenario.deselectedBecause) {
+    reasons.push(scenario.deselectedBecause);
+  } else {
+    // Both clauses where both apply, each naming its own capabilities, because the two say different
+    // things about the same scenario.
     if (undeclared.length) {
       reasons.push(`provider does not declare ${undeclared.join(' ')}`);
     }
     for (const capability of inexpressible) {
       reasons.push(`this SDK cannot ask ${capability} of any provider: ${inexpressibleReason(capability)}`);
     }
-  } else if (scenario.deselectedBecause) {
-    // Tier 3, reporting alone: the suite never asked this scenario, so there is no capability the
-    // provider can be said to have withheld.
-    reasons.push(scenario.deselectedBecause);
-  } else if (undeclared.length) {
-    reasons.push(`provider does not declare ${undeclared.join(' ')}`);
   }
 
   if (!reasons.length) {

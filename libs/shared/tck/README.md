@@ -251,7 +251,8 @@ for a canonical one, `extensions/` and the path under the directory you named fo
 run a scenario twice or leave two features indistinguishable: a file inside the canonical asset
 directory, one file named twice, and two files with the same path under `extensions/`.
 Canonical features load first and unconditionally, and jest-cucumber refuses a matcher that also
-matches a canonical step.
+matches a canonical step. A reserved tag (`@caching`) on one of your scenarios fails it, there being
+nothing to declare for it: use a tag of your own.
 
 A vendor step reaches the provider under test through the exported accessors, since it is registered
 under a suite-scoped domain the adopter never sees. **Building a client of your own instead resolves
