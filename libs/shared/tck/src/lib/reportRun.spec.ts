@@ -69,10 +69,11 @@ describe('the report of a run', () => {
   }, 60_000);
 
   it.each([
-    ['an error thrown from', 'uncaught', 'thrown by the provider’s background work'],
-    ['a promise rejected in', 'unhandled', 'rejected in the provider’s background work'],
+    ['an error thrown from the background', 'uncaught', 'thrown by the provider’s background work'],
+    ['a promise rejected in the background', 'unhandled', 'rejected in the provider’s background work'],
+    ['a promise rejected as the provider is closed', 'closing', 'rejected while the provider was closed'],
   ])(
-    'does not say passed of a scenario that %s the background failed',
+    'does not say passed of a scenario that Jest failed for %s',
     (_what, fault, error) => {
       const { status, output, written, stream } = run('retried', 'retried', { TCK_FAULT: fault });
       const failed = (stream ?? []).filter((envelope) => envelope.testStepFinished?.testStepResult.status === 'FAILED');

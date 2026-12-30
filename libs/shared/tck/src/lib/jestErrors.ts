@@ -1,6 +1,6 @@
 /** The part of jest-circus's state that says what it holds against the running test. */
 interface CircusState {
-  currentlyRunningTest?: { errors?: unknown[] } | null;
+  currentlyRunningTest?: { errors?: unknown[]; unhandledRejectionErrorByPromise?: Map<unknown, unknown> } | null;
 }
 
 /**
@@ -14,6 +14,9 @@ interface CircusState {
 export function errorsJestHolds(): unknown[] {
   const key = Object.getOwnPropertySymbols(globalThis).find(({ description }) => description === 'JEST_STATE_SYMBOL');
   const state = key && (globalThis as unknown as Record<symbol, CircusState>)[key];
+  const test = state?.currentlyRunningTest;
+  // A rejection waits in a map of its own until the body or the hook it happened in is over.
+  const held = [...(test?.errors ?? []), ...(test?.unhandledRejectionErrorByPromise?.values() ?? [])];
   // An entry is the error, or a pair of it and where the test was defined.
-  return (state?.currentlyRunningTest?.errors ?? []).map((entry) => (Array.isArray(entry) ? entry[0] : entry));
+  return held.map((entry) => (Array.isArray(entry) ? entry[0] : entry));
 }
