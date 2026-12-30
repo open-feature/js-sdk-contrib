@@ -219,3 +219,32 @@ describe('the result of the own tests', () => {
     expect(status).toBe(0);
   }, 60_000);
 });
+
+/**
+ * The limits the README names: Jest runs no hooks of a block in which no test runs, so the suite
+ * cannot speak up. These pin that it is so, and that the results show what a CI job has to look for.
+ */
+describe('a run the suite cannot see', () => {
+  const unexplained = (tests: Array<{ status: string; title: string; ancestorTitles: string[] }>) =>
+    tests.filter(
+      (test) =>
+        test.ancestorTitles.some((title) => title.startsWith('tck [')) &&
+        test.status === 'pending' &&
+        !test.title.includes(' — SKIPPED: '),
+    );
+
+  it.each([
+    ['a call inside describe.skip', 'fixtures/suites/skippedCall.suite.ts', []],
+    ['a filter outside a surrounding describe', 'fixtures/suites/nestedCall.suite.ts', ['-t', 'outside it']],
+  ] as const)(
+    'ends green for %s, leaving scenarios pending without a reason',
+    (_what, file, args) => {
+      const { status, output, tests } = runJest([file], [...args]);
+
+      expect(status).toBe(0);
+      expect(output).not.toContain('conformance');
+      expect(unexplained(tests).length).toBeGreaterThan(0);
+    },
+    60_000,
+  );
+});

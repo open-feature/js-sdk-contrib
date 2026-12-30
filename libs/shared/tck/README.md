@@ -90,8 +90,8 @@ detection latency, or the suite reports timeouts that are really impatience.
 
 A run has to execute the canonical set, so narrowing a suite's file fails it: `jest -t` on one
 scenario, and equally `-t` or `it.only` on a test of your own in the same file. Keep tests you want to
-run alone in another file. **A filter that matches nothing in the file cannot be detected**: Jest then
-runs no hooks, and the file is reported as skipped rather than failed.
+run alone in another file. Some ways of leaving scenarios out go unseen; see [What a run
+says](#what-a-run-says).
 
 ### `runContainerizedProviderTck`
 
@@ -245,9 +245,17 @@ that is not claimed and has a `MUST` behind it is marked: `@lifecycle`, `@unavai
 
 "Ran" means Jest started the scenario. Only the capability gate may skip a canonical one, so `-t`,
 `it.only` or a skip of any other kind leaves a run that does not pass. The suite turns
-`jest.retryTimes` off for its own tests, so that no later attempt turns a failure into a pass. **A filter that matches nothing in a file cannot be detected by
-the library**: Jest then runs no hooks and reports the file as skipped, so a CI job has to check that
-scenarios ran.
+`jest.retryTimes` off for its own tests, so that no later attempt turns a failure into a pass.
+**What the library cannot detect.** Jest runs no hooks of a block in which no test runs, so nothing
+speaks up, and Jest succeeds, where:
+
+- a filter matches nothing in the file;
+- the call is inside a `describe.skip`, or otherwise made on a condition;
+- the call is inside a `describe` of yours, and a filter or an `.only` selects only tests outside it.
+
+So call `runProviderTck` at the top level of the file and unconditionally, and have the CI job check
+Jest's results (`--json`): every suite file is in them, at least one TCK scenario ran in each, and no
+TCK scenario is pending without the library's `— SKIPPED:` reason.
 
 **Some failures leave no result at all.** Where a run-integrity check fails or cannot be performed, a
 tag the library does not know on a canonical scenario, a reserved tag on any scenario, a capability

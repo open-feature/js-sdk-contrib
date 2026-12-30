@@ -175,11 +175,15 @@ export { CANONICAL_FLAGS_PATH, CONTROL_API_PATH } from './assets';
 /**
  * Runs the OpenFeature Provider Conformance Suite against the provider described by `options`.
  *
- * Call it once at the top level of a `.spec.ts` file. Every scenario becomes a Jest test, so `-t`
+ * Call it once at the top level of a `.spec.ts` file, unconditionally. Every scenario becomes a Jest test, so `-t`
  * selects one and failures name a scenario. A run narrowed that way fails, not having executed the
  * whole canonical set, and so does `-t` or `it.only` aimed at a test of your own in the same file.
- * One case cannot be detected: a filter that matches nothing in the file at all. Jest then runs no
- * hooks, and reports the file as skipped rather than failed.
+ *
+ * Some cases cannot be detected, Jest running no hooks of a block in which no test runs: a filter
+ * that matches nothing in the file; a call inside `describe.skip`; and a call inside a `describe` of
+ * yours with a filter or an `.only` that selects only tests outside it. The run then succeeds, so a
+ * CI job has to check Jest's results: every suite file is in them, a TCK scenario ran in each, and
+ * none is pending without the library's `— SKIPPED:` reason.
  *
  * ```ts
  * const control = new InProcessControl();
