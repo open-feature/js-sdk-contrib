@@ -14,6 +14,7 @@ import {
   reportDirectory,
   writeConformanceReport,
 } from './report';
+import { schemaProblems } from './test/report.testkit';
 
 const control: BackendControl = {
   description: 'a control that exists only to be named in a report',
@@ -94,6 +95,50 @@ describe('the conformance envelope', () => {
     // An empty array says deviations were considered and none found, which no suite can know on the
     // adopter's behalf.
     expect(envelope()).not.toHaveProperty('knownDeviations');
+  });
+});
+
+describe('the schema of a report', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'tck-schema-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** The document that lands on disk for `over`. */
+  const written = (over: Parameters<typeof envelope>[0] = {}): Record<string, unknown> =>
+    JSON.parse(readFileSync(writeConformanceReport(dir, 'unit', envelope(over), 'results').report, 'utf8')) as Record<
+      string,
+      unknown
+    >;
+
+  const failed = ['failed: gherkin/f.feature: a'];
+  const unclaimed = KnownDeviation.tracked(Capability.Stale, 'https://example.com/1', 'never leaves STALE');
+  const basic = KnownDeviation.untracked({ scenario: 'An unknown flag key returns the code default' }, 'wrong code');
+
+  it.each([
+    ['the least a run says', {}],
+    ['claims', { claimed: new Set([Capability.Events, Capability.ConfigurationChange]) }],
+    ['own tests', { hasOwnTests: true, verdict: { conformance: [], own: failed } }],
+    ['a deviation about a capability', { knownDeviations: [unclaimed] }],
+    ['a deviation about a failing scenario', { knownDeviations: [basic], verdict: { conformance: failed, own: [] } }],
+    ['no provider name', { providerName: undefined }],
+  ])('is met with %s', (_what, over) => {
+    expect(schemaProblems(written(over))).toEqual([]);
+  });
+
+  it('is what tells a wrong report apart', () => {
+    // So that the passes above are not those of a validator that accepts anything.
+    const { verdict, ...without } = written();
+
+    expect(verdict).toBeDefined();
+    expect(schemaProblems(without)).toEqual([expect.stringContaining("required property 'verdict'")]);
+    // An entry naming a scenario stands only where the scenario failed.
+    expect(schemaProblems(written({ knownDeviations: [basic] }))).not.toEqual([]);
   });
 });
 

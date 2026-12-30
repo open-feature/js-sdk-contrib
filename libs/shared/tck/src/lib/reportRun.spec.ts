@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Envelope } from '@cucumber/messages';
 import { REPORT_DIR_ENV } from './report';
 import type { ConformanceReport } from './report';
+import { schemaProblems } from './test/report.testkit';
 import { runJest } from './suiteRun.testkit';
 
 /** When a whole run of a suite writes a conformance report, and what is in it then. */
@@ -27,9 +28,15 @@ describe('the report of a run', () => {
 
     const outcome = runJest([`fixtures/suites/${file}.suite.ts`], args, { [REPORT_DIR_ENV]: dir, ...env });
 
+    const written = existsSync(report) ? (JSON.parse(readFileSync(report, 'utf8')) as ConformanceReport) : undefined;
+    // Every report a whole run wrote, here, has to be one the specification accepts.
+    if (written) {
+      expect(schemaProblems(written)).toEqual([]);
+    }
+
     return {
       ...outcome,
-      written: existsSync(report) ? (JSON.parse(readFileSync(report, 'utf8')) as ConformanceReport) : undefined,
+      written,
       stream: existsSync(results)
         ? readFileSync(results, 'utf8')
             .split('\n')
