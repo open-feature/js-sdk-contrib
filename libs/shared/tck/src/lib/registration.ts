@@ -17,8 +17,11 @@ export interface Registration {
   name: string;
   /** Resolves once the SDK is done with it, however it ended. */
   settled: Promise<void>;
-  /** Keeps a result still to come from ever reaching the SDK. */
-  discard: () => void;
+  /**
+   * Keeps a result still to come from ever reaching the SDK; `undefined` where the provider would not
+   * let its `initialize` be replaced, so that nothing can.
+   */
+  discard: (() => void) | undefined;
   /** Gives the provider its own `initialize` back. */
   restore: () => void;
 }
@@ -50,8 +53,10 @@ export async function endScenario(state: TckState): Promise<void> {
   await OpenFeature.close();
 
   const limit = readyTimeout(state.options);
+  const registrations = state.registrations.splice(0);
+  const unwithheld: string[] = [];
 
-  for (const { name, settled, discard, restore } of state.registrations.splice(0)) {
+  for (const { name, settled, discard } of registrations) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const done = await Promise.race([
       settled.then(() => true),
@@ -61,43 +66,73 @@ export async function endScenario(state: TckState): Promise<void> {
     ]);
     clearTimeout(timer);
 
-    if (!done) {
-      discard();
-      // eslint-disable-next-line no-console
-      console.warn(
-        `tck: the initialize of '${name}' had not settled ${limit}ms after the scenario ended, although ` +
-          `the provider had been closed. Its result is discarded, so it cannot reach a later scenario. An ` +
-          `application waiting on setProviderAndWait for this provider would still be waiting.`,
-      );
+    if (done) {
+      continue;
     }
+    if (!discard) {
+      unwithheld.push(name);
+      continue;
+    }
+    discard();
+    // eslint-disable-next-line no-console
+    console.warn(
+      `tck: the initialize of '${name}' had not settled ${limit}ms after the scenario ended, although ` +
+        `the provider had been closed. Its result is discarded, so it cannot reach a later scenario. An ` +
+        `application waiting on setProviderAndWait for this provider would still be waiting.`,
+    );
+  }
+
+  // Last first: an instance registered twice was held twice, the second time over the first.
+  for (const { restore } of registrations.reverse()) {
     restore();
+  }
+
+  if (unwithheld.length) {
+    throw new Error(
+      `tck: the initialize of '${unwithheld.join("', '")}' had not settled ${limit}ms after the scenario ` +
+        `ended, and its result cannot be withheld from the SDK, the provider not allowing initialize to be ` +
+        `replaced (it is frozen, sealed or not configurable). It could reach a later scenario and be taken ` +
+        `for that one's. Let initialize settle within readyTimeoutMs, or leave the property replaceable.`,
+    );
   }
 }
 
 /**
  * Replaces the provider's `initialize` with one whose result can be withheld from the SDK, which
  * offers no way to take a registration back once it has been made.
+ *
+ * Defined rather than assigned, so that a provider with only a getter for it can be held as well.
+ * One that is frozen, sealed or not configurable is left as it is, and has no `discard`.
  */
 function holdInitialize(provider: Provider): Pick<Registration, 'discard' | 'restore'> {
+  const untouched = () => undefined;
   const own = Object.getOwnPropertyDescriptor(provider, 'initialize');
   const initialize = provider.initialize;
   let discarded = false;
 
-  if (initialize) {
-    provider.initialize = (...args) => {
-      const result = initialize.apply(provider, args);
-      // One that answers at once is done before anything can be late, and one that throws does so
-      // as it would have.
-      if (typeof result?.then !== 'function') {
-        return result;
-      }
-      return new Promise<void>((resolve, reject) => {
-        result.then(
-          () => discarded || resolve(),
-          (error: unknown) => discarded || reject(error),
-        );
-      });
-    };
+  if (!initialize) {
+    return { discard: untouched, restore: untouched };
+  }
+
+  const held: NonNullable<Provider['initialize']> = (...args) => {
+    const result = initialize.apply(provider, args);
+    // One that answers at once is done before anything can be late, and one that throws does so as
+    // it would have.
+    if (typeof result?.then !== 'function') {
+      return result;
+    }
+    return new Promise<void>((resolve, reject) => {
+      result.then(
+        () => discarded || resolve(),
+        (error: unknown) => discarded || reject(error),
+      );
+    });
+  };
+
+  try {
+    Object.defineProperty(provider, 'initialize', { value: held, configurable: true, writable: true });
+  } catch {
+    return { discard: undefined, restore: untouched };
   }
 
   return {
@@ -105,9 +140,6 @@ function holdInitialize(provider: Provider): Pick<Registration, 'discard' | 'res
       discarded = true;
     },
     restore: () => {
-      if (!initialize) {
-        return;
-      }
       if (own) {
         Object.defineProperty(provider, 'initialize', own);
       } else {
