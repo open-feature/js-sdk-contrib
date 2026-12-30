@@ -277,7 +277,8 @@ target; the unit config ignores `/src/tck/` and `src/e2e/jest.config.ts` never s
 under `src/e2e/` would put them in reach of the `e2e` target's default `testMatch`.
 
 CI runs them as a job of their own, `flagd / tck`, when a pull request changes this provider or
-anything shared. The job informs; an empty `.tck-blocking` file in this folder makes it block.
+anything shared. The job blocks: the empty `.tck-blocking` file in this folder puts it under the CI
+Gate, and without that file it would only inform.
 
 The `tck` target's wiring — `passWithNoTests: false`, and a `tck:pullSpec` dependency so the suite
 cannot run against the previous pin's feature files — is described in the
