@@ -21,11 +21,11 @@ runFlagdTck({
    * - DisabledFlags is the straightforward case here: evaluating locally, the caller's default is in
    *   hand when the state is read, and flagd-core returns `{value: defaultValue, reason: DISABLED}`
    *   directly rather than RPC's zero-value-plus-substitution. All four rows pass here too.
-   * - Variants, Targeting, StandardReasons, StringTyping and FullyTypedValues all land on the same
-   *   results as RPC, the failing @variants row for `large-integer-flag` included.
+   * - Variants, Targeting, StandardReasons, StringTyping, FullyTypedValues and LargeIntegers all
+   *   land on the same results as RPC.
    *
    * Withheld as in RPC: Reinitialization (`disconnect` closes the sync client and nothing constructs
-   * a new one) and LargeIntegers (the testbed's missing flag). Neither records a deviation.
+   * a new one). No deviation recorded.
    *
    * One in-process detail worth recording: the file/offline fetcher
    * (src/lib/service/in-process/file/file-fetch.ts) never calls `disconnectCallback`, so it emits
@@ -45,6 +45,7 @@ runFlagdTck({
     Capability.StandardReasons,
     Capability.StringTyping,
     Capability.FullyTypedValues,
+    Capability.LargeIntegers,
   ],
 
   // In-process syncs the whole ruleset before reporting ready, so it needs longer than RPC.

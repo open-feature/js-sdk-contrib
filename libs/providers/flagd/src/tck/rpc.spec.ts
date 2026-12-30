@@ -22,7 +22,7 @@ runFlagdTck({
    * - ConfigurationChange: grpc-service.ts derives the changed keys from flagd's change message and
    *   the provider puts them in `flagsChanged`.
    * - Variants: flagd's evaluation response names the matched variant and the provider hands it back
-   *   untouched. Seven of the eight rows pass; the eighth asks for `large-integer-flag`, below.
+   *   untouched. All eight rows pass.
    * - Targeting: all three scenarios pass.
    * - DisabledFlags: flagd answers a disabled flag with the *type's* zero value, not the caller's —
    *   the wire response for `disabled-integer-flag` is `{"value":"0","reason":"DISABLED",...}`. What
@@ -36,16 +36,14 @@ runFlagdTck({
    *   reads the type off the evaluation response, so `getStringDetails` on a boolean, a number or a
    *   structure is a TYPE_MISMATCH rather than that value's string representation. All four
    *   scenarios pass, so both halves of the split are earned by the same mechanism.
+   * - LargeIntegers: the resolver asks for every number with `ResolveFloat`, and a double carries
+   *   2^53 - 1 exactly.
    *
    * Withheld:
    *
    * - Reinitialization: `onClose` delegates to `disconnect`, which closes the gRPC client, and
    *   `connect` never constructs a new one — the provider releases its channel for good and declines
    *   the reuse requirement 2.5.2 permits it to decline. No deviation recorded: not a defect.
-   * - LargeIntegers: this testbed image does not serve `large-integer-flag`
-   *   (open-feature/flagd-testbed#392), and the tag gates exactly one scenario, so there is nothing
-   *   to establish. No deviation — the gap is in the backend's flag set, not the provider. This
-   *   omission is temporary; revisit when #392 lands.
    */
   capabilities: [
     Capability.Events,
@@ -60,6 +58,7 @@ runFlagdTck({
     Capability.StandardReasons,
     Capability.StringTyping,
     Capability.FullyTypedValues,
+    Capability.LargeIntegers,
   ],
 
   // The RPC resolver asks flagd to resolve each flag, so it is ready as soon as the stream is up.
