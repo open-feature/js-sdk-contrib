@@ -2,6 +2,7 @@ import type { StepDefinitions } from 'jest-cucumber';
 import { OpenFeature } from '@openfeature/server-sdk';
 import { asConfigurationControl, unsupportedConfiguration } from '../control';
 import { domainFor, readyTimeout } from '../options';
+import { register } from '../registration';
 import type { LifecycleOperation, TckState } from '../state';
 
 /** The two provider flavours a scenario can ask for; `stable` is the one that waits for readiness. */
@@ -113,7 +114,7 @@ async function startStableProvider(state: TckState): Promise<void> {
 
   try {
     await withTimeout(
-      OpenFeature.setProviderAndWait(domain, provider),
+      register(state, domain, provider),
       readyTimeout(state.options),
       `the provider did not become ready within ${readyTimeout(state.options)}ms. The backend ` +
         `is up and seeded at this point, so either initialisation is genuinely failing or ` +
@@ -144,8 +145,8 @@ async function startUnavailableProvider(state: TckState): Promise<void> {
   // Not awaited: the scenario bounds how long the provider may take to report that it can reach
   // nothing, and waiting here would spend that time before the bound starts. Registration itself is
   // done when the call returns. Its rejection is expected, and the scenario reads the failure from
-  // the error event and the client status instead.
-  OpenFeature.setProviderAndWait(domain, provider).catch(() => undefined);
+  // the error event and the client status instead. The end of the scenario waits for it.
+  register(state, domain, provider).catch(() => undefined);
 
   state.client = OpenFeature.getClient(domain);
 }

@@ -13,6 +13,7 @@ import { outlineStepProblems, recordingMatchers, taggedRules } from './featureCh
 import type { StepMatcher } from './featureChecks';
 import type { TckOptions } from './options';
 import { eventTimeout, readyTimeout, resolveCapabilities } from './options';
+import { endScenario } from './registration';
 import type { PlannedScenario } from './scenarioRunner';
 import { planScenarios, scenarioRunner, unexecutedScenarios } from './scenarioRunner';
 import { TckState } from './state';
@@ -261,7 +262,7 @@ export function runProviderTck(options: TckOptions): void {
     });
 
     afterEach(async () => {
-      await OpenFeature.close();
+      await endScenario(state);
     });
 
     afterAll(async () => {

@@ -8,6 +8,7 @@ import type {
   ServerProviderEvents,
 } from '@openfeature/server-sdk';
 import type { TckOptions } from './options';
+import type { Registration } from './registration';
 import type { FlagType } from './values';
 
 /**
@@ -168,6 +169,8 @@ export class TckState {
    * second one succeeding does not undo that the first threw. See the "no exception" step.
    */
   readonly evaluationErrors: unknown[] = [];
+  /** The registrations this scenario made, for its end to deal with; see `endScenario`. */
+  readonly registrations: Registration[] = [];
   /** Every direct lifecycle call this scenario made, in order. */
   readonly lifecycle: LifecycleRecord[] = [];
   remembered: unknown;
@@ -191,6 +194,7 @@ export class TckState {
     this.context = undefined;
     this.details = undefined;
     this.evaluationErrors.length = 0;
+    this.registrations.length = 0;
     this.lifecycle.length = 0;
     this.remembered = undefined;
     this.hasMemory = false;
