@@ -42,7 +42,7 @@ runContainerizedProviderTck({
   /*
    * Why this provider declares or withholds each capability, on evidence from running the suite.
    *
-   * Seven capabilities, the smallest declaration in this repository, and that is the finding:
+   * Eight capabilities, the smallest declaration in this repository, and that is the finding:
    * `OFREPProvider` is stateless. Its whole surface is a constructor, `onClose`, and four
    * `resolve*Evaluation` methods that each POST to `/ofrep/v1/evaluate/flags/{key}`. No
    * `initialize`, no `events` emitter, no `status`, no cached configuration — a legitimate design
@@ -51,7 +51,7 @@ runContainerizedProviderTck({
    * - Object: `toResolutionDetails` in ofrep-core passes a structured value straight through, and
    *   its `typeof` guard rejects a structured flag requested as a scalar with TYPE_MISMATCH.
    * - Variants: the evaluation response carries a `variant` field and `toResolutionDetails` copies
-   *   it onto the details. Seven of the eight rows pass; the eighth asks for `large-integer-flag`.
+   *   it onto the details. All eight rows pass.
    * - Targeting: all three pass. They are the only scenarios that ask this provider to serialise an
    *   evaluation context into a request at all, so for a stateless provider they cover a larger
    *   share of the contract than they do elsewhere.
@@ -72,6 +72,8 @@ runContainerizedProviderTck({
    *   answers with a JSON boolean, number and object, so all four scenarios pass. The typing comes
    *   out of the wire format rather than anything this provider adds, which is why one guard covers
    *   both halves of the split.
+   * - LargeIntegers: the value is a JSON number in the response body, and parsing it keeps
+   *   2^53 - 1 exactly.
    *
    * These last three stay claims about this provider against *this* backend: an OFREP server that
    * answered a disabled flag with its configured value, reported vendor-specific reasons, or
@@ -88,10 +90,6 @@ runContainerizedProviderTck({
    *   port still registers and settles into READY. (The constructor rejects a malformed URL, but
    *   that never touches the network.) `newUnavailableProvider` is therefore left unset, which
    *   runProviderTck requires to be consistent with the capability.
-   * - LargeIntegers: this testbed image does not serve `large-integer-flag`
-   *   (open-feature/flagd-testbed#392), and the tag gates exactly one scenario, so there is nothing
-   *   to establish. No deviation — the gap is the backend's, not the provider's. This omission is
-   *   temporary; revisit when #392 lands.
    */
   capabilities: [
     Capability.Object,
@@ -101,6 +99,7 @@ runContainerizedProviderTck({
     Capability.StandardReasons,
     Capability.StringTyping,
     Capability.FullyTypedValues,
+    Capability.LargeIntegers,
   ],
 
   // The provider has no initialisation step, so the SDK synthesises READY as soon as registration
