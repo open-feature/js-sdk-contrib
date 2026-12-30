@@ -12,6 +12,9 @@ import {
 import type { BackendControl } from './control';
 import type { KnownDeviation } from './deviation';
 
+/** A scheme, and none of the characters a URI cannot hold unencoded. */
+const URI = /^[a-z][a-z0-9+.-]*:[^\s<>"\\^`{|}]+$/i;
+
 /** Creates a provider under test. */
 export type ProviderFactory = () => Provider | Promise<Provider>;
 
@@ -351,6 +354,15 @@ export function resolveCapabilities(options: TckOptions): ResolvedCapabilities {
       `knownDeviations contains ${unsummarised.length} entr${unsummarised.length === 1 ? 'y' : 'ies'} ` +
         `with no summary. A deviation with no summary is indistinguishable from an omission, which ` +
         `is the thing it exists to distinguish itself from.`,
+    );
+  }
+
+  // A conformance report carries an issue as a URI, and one that is not would make it invalid.
+  const unlinked = knownDeviations.flatMap(({ issue }) => (issue === undefined || URI.test(issue) ? [] : [issue]));
+  if (unlinked.length) {
+    throw new Error(
+      `knownDeviations gives ${unlinked.map((issue) => `'${issue}'`).join(', ')} as an issue, which is no URI. ` +
+        `Give the address the gap is tracked at, or use KnownDeviation.untracked.`,
     );
   }
 

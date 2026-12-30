@@ -145,6 +145,18 @@ describe('the report of a run', () => {
     expect(stream).toBeUndefined();
   }, 60_000);
 
+  it('refuses, before the run, a known deviation whose issue is no URI', () => {
+    const { status, output, tests, written } = run('claims', 'claims', {
+      TCK_DEVIATION: '@stale',
+      TCK_ISSUE: 'the second ticket',
+    });
+
+    expect(status).toBe(1);
+    expect(output).toContain("knownDeviations gives 'the second ticket' as an issue, which is no URI");
+    expect(tests).toEqual([]);
+    expect(written).toBeUndefined();
+  }, 60_000);
+
   it.each([
     ['a partial run', 'second', 'second', ['-t', 'unknown flag']],
     ['a run of which a filter leaves nothing', 'withOwnTest', 'with-own-test', ['-t', 'own test']],
