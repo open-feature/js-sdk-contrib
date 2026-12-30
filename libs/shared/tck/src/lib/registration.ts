@@ -13,6 +13,8 @@ import type { TckState } from './state';
 
 /** A registration a scenario made. */
 export interface Registration {
+  /** The provider's metadata name, for the message about one that never settles. */
+  name: string;
   /** Resolves once the SDK is done with it, however it ended. */
   settled: Promise<void>;
   /** Keeps a result still to come from ever reaching the SDK. */
@@ -26,6 +28,7 @@ export function register(state: TckState, domain: string, provider: Provider): P
   const held = holdInitialize(provider);
   const registered = OpenFeature.setProviderAndWait(domain, provider);
   state.registrations.push({
+    name: provider.metadata?.name,
     settled: registered.then(
       () => undefined,
       () => undefined,
@@ -39,16 +42,16 @@ export function register(state: TckState, domain: string, provider: Provider): P
  * Closes the providers, then waits up to `readyTimeoutMs` for each registration of the scenario, so
  * that whatever it still has to report is reported while nobody else listens.
  *
- * One still pending after that is discarded and fails the scenario that made it: the SDK never
- * learns how it ended, so no later scenario can be told.
+ * One still pending after that is discarded: the SDK never learns how it ended, so no later scenario
+ * can be told. That is a warning and not a failure. A provider may report its error as an event at
+ * once, go on retrying and never settle the promise, and no scenario says it must.
  */
 export async function endScenario(state: TckState): Promise<void> {
   await OpenFeature.close();
 
   const limit = readyTimeout(state.options);
-  let abandoned = false;
 
-  for (const { settled, discard, restore } of state.registrations.splice(0)) {
+  for (const { name, settled, discard, restore } of state.registrations.splice(0)) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const done = await Promise.race([
       settled.then(() => true),
@@ -60,17 +63,14 @@ export async function endScenario(state: TckState): Promise<void> {
 
     if (!done) {
       discard();
-      abandoned = true;
+      // eslint-disable-next-line no-console
+      console.warn(
+        `tck: the initialize of '${name}' had not settled ${limit}ms after the scenario ended, although ` +
+          `the provider had been closed. Its result is discarded, so it cannot reach a later scenario. An ` +
+          `application waiting on setProviderAndWait for this provider would still be waiting.`,
+      );
     }
     restore();
-  }
-
-  if (abandoned) {
-    throw new Error(
-      `tck: the provider's initialize had not settled ${limit}ms after the scenario ended, although ` +
-        `the provider had been closed. Its result is discarded, so it cannot reach a later scenario. An ` +
-        `application waiting for this provider would hang: fail or succeed within readyTimeoutMs.`,
-    );
   }
 }
 

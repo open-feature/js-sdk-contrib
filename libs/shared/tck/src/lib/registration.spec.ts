@@ -59,13 +59,18 @@ describe('a registration still pending when its scenario ends', () => {
     await expect(errorsSeenByTheNextScenario(() => sleep(150))).resolves.toEqual([]);
   });
 
-  it('is discarded once it outlasts readyTimeoutMs, and fails the scenario that left it', async () => {
+  it('is discarded once it outlasts readyTimeoutMs, with a warning naming the provider', async () => {
+    // Not a failure: a provider may report its error as an event at once, keep retrying, and never
+    // settle the promise, and nothing in the specification or the scenarios says it may not.
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const late = held();
     const state = await unavailableScenario(late.provider, 100);
 
-    await expect(endScenario(state)).rejects.toThrow(/initialize had not settled 100ms after the scenario ended/);
+    await expect(endScenario(state)).resolves.toBeUndefined();
 
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("the initialize of 'held' had not settled 100ms"));
     await expect(errorsSeenByTheNextScenario(() => late.fail())).resolves.toEqual([]);
+    warn.mockRestore();
   });
 
   it('leaves the provider’s initialize as it was', async () => {
