@@ -177,12 +177,12 @@ What to declare is [Appendix F's rules for declaring][appendix-f], and the decis
 rather than per tag. **Four reasons a capability can be absent**, all four live here, and a report's
 reader has to tell them apart:
 
-| absence                                       | example here                                    | who decides           | lifetime                 |
-| --------------------------------------------- | ----------------------------------------------- | --------------------- | ------------------------ |
-| the provider **declines**, as the spec allows | `@reinitialization` — 2.5.2 permits reuse       | the adopter           | the provider's own       |
-| the backend lacks a **fixture**               | `@large-integers` on a testbed without its flag | the adopter           | temporary; revisit       |
-| the capability is **reserved**                | `@caching` — no scenario carries the tag        | this library, refused | until scenarios land     |
-| this SDK cannot **express** it                | `@numeric-coercion` — one numeric type          | this library, refused | until the Evaluation API |
+| absence                                       | example here                                           | who decides           | lifetime                 |
+| --------------------------------------------- | ------------------------------------------------------ | --------------------- | ------------------------ |
+| the provider **declines**, as the spec allows | `@reinitialization` — 2.5.2 permits reuse              | the adopter           | the provider's own       |
+| the backend lacks a **fixture**               | `@targeting` on a backend without `targeting-key-flag` | the adopter           | temporary; revisit       |
+| the capability is **reserved**                | `@caching` — no scenario carries the tag               | this library, refused | until scenarios land     |
+| this SDK cannot **express** it                | `@numeric-coercion` — one numeric type                 | this library, refused | until the Evaluation API |
 
 Only the first two are yours to state, and only the first says anything about the provider's design.
 
