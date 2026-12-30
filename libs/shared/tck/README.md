@@ -123,7 +123,7 @@ dynamically and does not exist until the stack is up, whereas `runProviderTck` r
 A control may state **`backendType`** — `'http'`, `'in-process'` or `'custom'` — which is never
 inferred from its concrete type. Saying nothing resolves to `'custom'`, so a control this suite does
 not ship is reported as one the suite cannot vouch for rather than as the normative path it never
-took. The report's JSON key stays `backend.controlApi`.
+took. A conformance report carries it as `backend.backendType`.
 
 Two further operations are **separate interfaces** a control implements or does not, rather than
 methods it might no-op: `ConnectionControl` (`disconnect`/`reconnect`), and `ConfigurationControl`
