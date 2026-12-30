@@ -370,7 +370,8 @@ describe('the record of what ran', () => {
     }) as unknown as typeof global.test;
 
     try {
-      scenarioRunner(parsed.title, [planned], executed).test('hangs', () => new Promise<void>(() => undefined));
+      const runner = scenarioRunner(parsed.title, [planned], { executed, failures: new Map() });
+      runner.test('hangs', () => new Promise<void>(() => undefined));
     } finally {
       global.test = real;
     }

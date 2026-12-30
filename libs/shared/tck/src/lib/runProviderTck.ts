@@ -20,7 +20,7 @@ import type { StepMatcher } from './featureChecks';
 import type { TckOptions } from './options';
 import { eventTimeout, readyTimeout, resolveCapabilities } from './options';
 import { endScenario } from './registration';
-import type { PlannedScenario } from './scenarioRunner';
+import type { PlannedScenario, RunRecord } from './scenarioRunner';
 import { planScenarios, scenarioRunner, unexecutedScenarios } from './scenarioRunner';
 import { TckState } from './state';
 import { eventSteps } from './steps/eventSteps';
@@ -259,10 +259,21 @@ export function runProviderTck(options: TckOptions): void {
     );
   }
 
-  const executed = new Set<PlannedScenario>();
+  const record: RunRecord = { executed: new Set(), failures: new Map() };
   features.forEach(({ parsed }, position) => {
-    parsed.options.runner = scenarioRunner(parsed.title, plans[position], executed);
+    parsed.options.runner = scenarioRunner(parsed.title, plans[position], record);
   });
+
+  // A retry runs the hooks again, so a hook that failed once is remembered apart from the test.
+  const hookFailures: unknown[] = [];
+  const noting = (hook: () => Promise<void>) => async (): Promise<void> => {
+    try {
+      await hook();
+    } catch (error) {
+      hookFailures.push(error);
+      throw error;
+    }
+  };
 
   const extensions = features.filter(({ canonical }) => !canonical).map(({ uri }) => uri);
 
@@ -292,20 +303,22 @@ export function runProviderTck(options: TckOptions): void {
       );
     });
 
-    beforeEach(async () => {
-      state.reset();
-      await options.control.prepareScenario();
-    });
+    beforeEach(
+      noting(async () => {
+        state.reset();
+        await options.control.prepareScenario();
+      }),
+    );
 
-    afterEach(async () => {
-      await endScenario(state);
-    });
+    afterEach(noting(() => endScenario(state)));
 
-    afterAll(async () => {
-      // Registering a provider closes the one it replaces, so only the last scenario's is left
-      // open; clearing the domain matters for a provider holding a network connection.
-      await OpenFeature.clearProviders();
-    });
+    afterAll(
+      noting(async () => {
+        // Registering a provider closes the one it replaces, so only the last scenario's is left
+        // open; clearing the domain matters for a provider holding a network connection.
+        await OpenFeature.clearProviders();
+      }),
+    );
 
     // One call, so canonical and extension steps are interchangeable. jest-cucumber rejects a step
     // text two definitions match, so an extension cannot quietly redefine a canonical step.
@@ -337,7 +350,7 @@ export function runProviderTck(options: TckOptions): void {
   afterAll(() => {
     // The canonical set is the whole of a conformance claim, so a run that left part of it out has
     // to fail. Extension scenarios are the adopter's to filter.
-    const unexecuted = unexecutedScenarios(canonical, executed);
+    const unexecuted = unexecutedScenarios(canonical, record.executed);
     if (unexecuted.length) {
       const expected = canonical.filter((scenario) => !scenario.missing.length).length;
       throw new Error(
@@ -345,6 +358,11 @@ export function runProviderTck(options: TckOptions): void {
           `run, so this run cannot support a conformance claim. If you filtered deliberately -- ` +
           `'jest -t' while working on one scenario -- this failure is expected.\n  ` +
           unexecuted.join('\n  '),
+      );
+    }
+    if (hookFailures.length) {
+      throw new Error(
+        `tck [${options.name}]: a hook failed, and a retry does not undo that: ${String(hookFailures[0])}`,
       );
     }
   });

@@ -84,6 +84,14 @@ export function planScenarios(
   return scenarios;
 }
 
+/** What happened to the scenarios of a suite, as its run goes. */
+export interface RunRecord {
+  /** The scenarios whose body started. */
+  executed: Set<PlannedScenario>;
+  /** The scenarios that failed in any attempt, with what they threw first. */
+  failures: Map<PlannedScenario, unknown>;
+}
+
 /** A Jest `describe` body, typed as jest-cucumber's `TestGroup` expects. */
 type FeatureBody = (...args: unknown[]) => void;
 
@@ -99,7 +107,8 @@ type ScenarioAction = (...args: unknown[]) => void | Promise<void> | undefined;
  * shows no reason at all. The harness composes the name itself, at the point jest-cucumber makes the
  * `test.skip` call.
  *
- * `executed` collects the scenarios whose body started, for {@link unexecutedScenarios}.
+ * `record` collects the scenarios whose body started, for {@link unexecutedScenarios}, and those that
+ * failed: an attempt that failed stays failed, so a test Jest retries fails again.
  *
  * A scenario carrying a reserved tag is defined as a failing test, whether or not it would have been
  * skipped: it claims a capability nobody can declare, so it can neither pass nor be withheld.
@@ -107,7 +116,7 @@ type ScenarioAction = (...args: unknown[]) => void | Promise<void> | undefined;
 export function scenarioRunner(
   featureTitle: string,
   planned: readonly PlannedScenario[],
-  executed?: Set<PlannedScenario>,
+  record?: RunRecord,
 ): IJestLike {
   let index = 0;
 
@@ -160,10 +169,22 @@ export function scenarioRunner(
     test(
       title,
       async () => {
+        // `jest.retryTimes` would let a later attempt turn this green.
+        if (record?.failures.has(scenario)) {
+          throw new Error(
+            `tck: '${title}' failed in an earlier attempt, and a retry does not undo that: ` +
+              `${String(record.failures.get(scenario))}`,
+          );
+        }
         // Before the body: Jest gives up on a hanging one without it ever settling, and that is a
         // scenario that ran and failed, not one that was left out.
-        executed?.add(scenario);
-        await action();
+        record?.executed.add(scenario);
+        try {
+          await action();
+        } catch (error) {
+          record?.failures.set(scenario, error);
+          throw error;
+        }
       },
       timeout,
     );

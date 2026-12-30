@@ -79,3 +79,26 @@ describe('a suite that claims nothing', () => {
     expect(status).toBe(0);
   }, 60_000);
 });
+
+describe('a failure in a suite that retries', () => {
+  const retried = (fault: string) => runJest(['fixtures/suites/retried.suite.ts'], [], { TCK_FAULT: fault });
+
+  it('passes where nothing fails, retries or not', () => {
+    expect(retried('').status).toBe(0);
+  }, 60_000);
+
+  it('stays a failure of its scenario, whatever the retry says', () => {
+    const { status, output, tests } = retried('scenario');
+
+    expect(output).toContain('failed in an earlier attempt, and a retry does not undo that');
+    expect(tests.filter((test) => test.status === 'failed')).toHaveLength(1);
+    expect(status).toBe(1);
+  }, 60_000);
+
+  it('stays a failure of the run where a hook failed and its retry did not', () => {
+    const { status, output } = retried('hook');
+
+    expect(output).toContain('a hook failed, and a retry does not undo that: Error: the backend did not reset');
+    expect(status).toBe(1);
+  }, 60_000);
+});
