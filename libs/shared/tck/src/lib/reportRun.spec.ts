@@ -157,6 +157,13 @@ describe('the report of a run', () => {
     expect(written).toBeUndefined();
   }, 60_000);
 
+  it("reports a backend type the specification does not know as 'custom'", () => {
+    const { status, written } = run('claims', 'claims', { TCK_BACKEND_TYPE: 'carrier-pigeon' });
+
+    expect(status).toBe(0);
+    expect(written?.backend.backendType).toBe('custom');
+  }, 60_000);
+
   it.each([
     ['a partial run', 'second', 'second', ['-t', 'unknown flag']],
     ['a run of which a filter leaves nothing', 'withOwnTest', 'with-own-test', ['-t', 'own test']],
