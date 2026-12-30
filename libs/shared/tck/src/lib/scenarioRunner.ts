@@ -92,8 +92,14 @@ type ScenarioAction = (...args: unknown[]) => void | Promise<void> | undefined;
  * own title while each example row is defined under its *expanded* title, so a skipped example row
  * shows no reason at all. The harness composes the name itself, at the point jest-cucumber makes the
  * `test.skip` call.
+ *
+ * `executed` collects the scenarios whose body ran, passing or failing, for {@link unexecutedScenarios}.
  */
-export function scenarioRunner(featureTitle: string, planned: readonly PlannedScenario[]): IJestLike {
+export function scenarioRunner(
+  featureTitle: string,
+  planned: readonly PlannedScenario[],
+  executed?: Set<PlannedScenario>,
+): IJestLike {
   let index = 0;
 
   const describeFeature = (title: string, body: FeatureBody): void => {
@@ -128,8 +134,18 @@ export function scenarioRunner(featureTitle: string, planned: readonly PlannedSc
   };
 
   const testScenario = (title: string, action: ScenarioAction, timeout?: number): void => {
-    next(title);
-    test(title, async () => action(), timeout);
+    const scenario = next(title);
+    test(
+      title,
+      async () => {
+        try {
+          await action();
+        } finally {
+          executed?.add(scenario);
+        }
+      },
+      timeout,
+    );
   };
 
   const skipScenario = (title: string, action: ScenarioAction, timeout?: number): void => {
@@ -147,6 +163,20 @@ export function scenarioRunner(featureTitle: string, planned: readonly PlannedSc
       concurrent: testScenario,
     }),
   };
+}
+
+/**
+ * The titles of the scenarios that should have run and did not.
+ *
+ * Those the capability gate skips are not among them: declaring fewer capabilities narrows what a
+ * run claims, which its output shows. A scenario Jest was told to leave out is different, the run
+ * staying green while answering less than it appears to.
+ */
+export function unexecutedScenarios(
+  planned: readonly PlannedScenario[],
+  executed: ReadonlySet<PlannedScenario>,
+): string[] {
+  return planned.filter((scenario) => !scenario.missing.length && !executed.has(scenario)).map(({ title }) => title);
 }
 
 /**

@@ -11,7 +11,7 @@ import { featureFiles, resolveExtensionFeatures } from './extensions';
 import type { TckOptions } from './options';
 import { eventTimeout, readyTimeout, resolveCapabilities } from './options';
 import type { PlannedScenario } from './scenarioRunner';
-import { planScenarios, scenarioRunner } from './scenarioRunner';
+import { planScenarios, scenarioRunner, unexecutedScenarios } from './scenarioRunner';
 import { TckState } from './state';
 import { eventSteps } from './steps/eventSteps';
 import { flagSteps } from './steps/flagSteps';
@@ -114,7 +114,8 @@ export { CANONICAL_FLAGS_PATH, CONTROL_API_PATH } from './assets';
  * Runs the OpenFeature Provider Conformance Suite against the provider described by `options`.
  *
  * Call it once at the top level of a `.spec.ts` file. Every scenario becomes a Jest test, so `-t`
- * selects one and failures name a scenario.
+ * selects one and failures name a scenario. A run narrowed that way fails, not having executed the
+ * whole canonical set.
  *
  * ```ts
  * const control = new InProcessControl();
@@ -209,8 +210,9 @@ export function runProviderTck(options: TckOptions): void {
     );
   }
 
+  const executed = new Set<PlannedScenario>();
   features.forEach(({ parsed }, position) => {
-    parsed.options.runner = scenarioRunner(parsed.title, plans[position]);
+    parsed.options.runner = scenarioRunner(parsed.title, plans[position], executed);
   });
 
   const extensions = features.filter(({ canonical }) => !canonical).map(({ feature }) => feature);
@@ -262,5 +264,24 @@ export function runProviderTck(options: TckOptions): void {
       features.map(({ parsed }) => parsed),
       [providerSteps(state), flagSteps(state), eventSteps(state), ...asList<StepDefinitions>(options.extensionSteps)],
     );
+
+    afterAll(() => {
+      // The canonical set is the whole of a conformance claim, so a run that left part of it out has
+      // to fail. Extension scenarios are the adopter's to filter.
+      //
+      // Jest runs no hooks at all in a file where a filter matched nothing, so that case stays green
+      // with everything reported as skipped; nothing registered here can see it.
+      const canonical = plans.flatMap((plan, position) => (features[position].canonical ? plan : []));
+      const unexecuted = unexecutedScenarios(canonical, executed);
+      if (unexecuted.length) {
+        const expected = canonical.filter((scenario) => !scenario.missing.length).length;
+        throw new Error(
+          `tck [${options.name}]: ${unexecuted.length} of ${expected} canonical scenarios did not ` +
+            `run, so this run cannot support a conformance claim. If you filtered deliberately -- ` +
+            `'jest -t' while working on one scenario -- this failure is expected.\n  ` +
+            unexecuted.join('\n  '),
+        );
+      }
+    });
   });
 }
