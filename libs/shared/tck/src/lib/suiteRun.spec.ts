@@ -123,6 +123,7 @@ describe('a suite whose own tests are broken', () => {
       const result = run(own);
 
       expect(result.status).toBe(1);
+      expect(result.output).toContain('tck [own-tests]: conformance PASSED, own tests FAILED');
       expect(result.output).toContain(reason);
       expect(result.canonical.length).toBeGreaterThan(0);
       expect(result.canonical.filter((test) => test.status === 'failed')).toEqual([]);

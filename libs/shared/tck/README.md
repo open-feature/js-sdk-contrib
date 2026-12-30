@@ -77,7 +77,7 @@ control-API document are **packaged with the library**: adoption needs no submod
 | `control` **(req)**      | —       | the `BackendControl` the steps drive                     |
 | `newUnavailableProvider` | —       | a provider pointed at a dead backend, for `@unavailable` |
 | `capabilities`           | none    | what this provider claims; see below                     |
-| `knownDeviations`        | none    | requirements this provider is known to fail              |
+| `knownDeviations`        | none    | defects that explain what you do not claim, or a failure |
 | `extensionFeatures`      | —       | vendor features: a directory, a file, or a list          |
 | `extensionSteps`         | —       | steps for words the canonical vocabulary lacks           |
 | `includeTags`            | —       | run only extension scenarios carrying one of these tags  |
@@ -270,8 +270,8 @@ project no longer needs an ignore pattern at all, because the directory is no lo
 A conformance suite is not a kind of e2e test, and the directory should not say it is. The two
 answer different questions — the e2e suite tests the provider against its vendor's own harness, this
 one tests it against the OpenFeature provider contract — and they mean different things by failure:
-an e2e suite is expected green, while a conformance suite fails scenarios by design wherever a
-`knownDeviation` is declared. The practical effect is that selection stops being a convention: a
+an e2e suite checks behaviour against the vendor's expectations, while a failing conformance run says
+the provider does not do something the contract asks, whether or not a `knownDeviation` explains it. The practical effect is that selection stops being a convention: a
 file is in `src/tck/` or it is not, where before it depended on one Jest config remembering to
 ignore a subdirectory of another.
 

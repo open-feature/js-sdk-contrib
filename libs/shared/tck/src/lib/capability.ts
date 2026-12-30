@@ -1,9 +1,9 @@
 /**
  * An optional part of the OpenFeature provider contract that a provider may or may not support.
  *
- * Every capability is exactly one Gherkin tag, and a scenario carrying an undeclared one is
- * reported as skipped with the reason rather than passed. Scenarios with no capability tag are
- * mandatory and always run.
+ * Every capability is exactly one Gherkin tag, and a scenario carrying one that is not claimed is
+ * reported as skipped with the reason rather than passed. Scenarios with no capability tag are the
+ * basics, and always run.
  *
  * What each tag means, what composing them implies and when to declare one are
  * [Appendix F, "Capabilities"](https://github.com/open-feature/spec/blob/main/specification/appendix-f-provider-conformance.md).
