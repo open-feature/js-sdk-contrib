@@ -1,11 +1,16 @@
 // node --test .github/scripts/*.test.mjs
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { changedFiles, main, matrix, select, strayMarkers, suites } from './tck-discover.mjs';
+
+const script = fileURLToPath(new URL('./tck-discover.mjs', import.meta.url));
+/** The workspace's own modules, for a run of the script against a workspace made up here. */
+const modules = fileURLToPath(new URL('../../node_modules', import.meta.url));
 
 const FLAGD = 'libs/providers/flagd';
 const OFREP = 'libs/providers/ofrep';
@@ -92,6 +97,19 @@ describe('which suites run', () => {
     assert.deepEqual(selected([`${PLAIN}/src/x.ts`], dependencies), ['providers-ofrep']);
   });
 
+  it('runs every suite when a touched provider or hook folder is gone, its dependents being unknowable', () => {
+    assert.deepEqual(selected(['libs/providers/removed/src/x.ts']), BOTH);
+    assert.deepEqual(selected(['libs/hooks/renamed/README.md']), BOTH);
+  });
+
+  it('follows a dependency named by nx project name', () => {
+    write(
+      `${OFREP}/project.json`,
+      JSON.stringify({ targets: { tck: { dependsOn: [{ projects: ['providers-flagd'], target: 'generate' }] } } }),
+    );
+    assert.deepEqual(selected([`${FLAGD}/src/x.ts`]), BOTH);
+  });
+
   it('runs a suite that points into another provider with that one', () => {
     write(`${OFREP}/src/tck/suite.spec.ts`, "const compose = join(__dirname, '..', '..', '..', 'flagd', 'c.yaml');");
     assert.deepEqual(selected([`${FLAGD}/c.yaml`]), BOTH);
@@ -120,11 +138,11 @@ describe('the matrices', () => {
 });
 
 describe('the script', () => {
-  const run = (given, ...args) => {
+  const run = async (given, ...args) => {
     const said = [];
     const file = join(root, 'graph.json');
     writeFileSync(file, JSON.stringify({ graph: given }));
-    const status = main(['--root', root, '--graph', file, ...args], {
+    const status = await main(['--root', root, '--graph', file, ...args], {
       say: (line) => said.push(line),
       output: join(root, 'output'),
     });
@@ -132,21 +150,53 @@ describe('the script', () => {
   };
   const written = () => readFileSync(join(root, 'output'), 'utf8');
 
-  it('writes both lists to the step output, every suite for a push', () => {
-    assert.equal(run(graph(), '--event', 'push').status, 0);
+  it('writes both lists to the step output, every suite for a push', async () => {
+    assert.equal((await run(graph(), '--event', 'push')).status, 0);
     assert.match(written(), /^blocking=\[\]\ninforming=\[\{"name":"flagd".*"name":"ofrep".*\]\n$/);
   });
 
-  it('writes two empty lists where no project has a suite', () => {
-    assert.equal(run({ nodes: {}, dependencies: {} }, '--event', 'push').status, 0);
+  it('writes two empty lists where no project has a suite', async () => {
+    assert.equal((await run({ nodes: {}, dependencies: {} }, '--event', 'push')).status, 0);
     assert.equal(written(), 'blocking=[]\ninforming=[]\n');
   });
 
-  it('fails for a marker without a tck target', () => {
+  it('fails for a marker without a tck target', async () => {
     write(`${PLAIN}/.tck-blocking`);
-    const { status, said } = run(graph(), '--event', 'push');
+    const { status, said } = await run(graph(), '--event', 'push');
     assert.equal(status, 1);
     assert.match(said, /::error::tck: .*env-var.*no nx "tck" target/);
+  });
+});
+
+describe('the script run by node', () => {
+  const run = (path, ...args) =>
+    spawnSync(process.execPath, [path, '--root', root, '--event', 'push', ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, NX_DAEMON: 'false', GITHUB_OUTPUT: '' },
+    });
+
+  it('fails on a project nx cannot read, rather than finding no suite in it', () => {
+    write('nx.json', '{}');
+    write('package.json', '{ "name": "w", "version": "0.0.0" }');
+    write('libs/providers/x/project.json', '{ broken');
+    symlinkSync(modules, join(root, 'node_modules'), 'dir');
+
+    const { status, stdout, stderr } = run(script);
+
+    assert.equal(status, 1, stdout + stderr);
+    assert.match(stdout, /::error::tck: nx cannot read the workspace:[^]*libs\/providers\/x\/project\.json/);
+    assert.doesNotMatch(stdout, /blocking=/);
+  });
+
+  it('does its work when started through a symlink', () => {
+    const link = join(root, 'linked.mjs');
+    symlinkSync(script, link);
+    write('graph.json', JSON.stringify({ graph: graph() }));
+
+    const { status, stdout } = run(link, '--graph', join(root, 'graph.json'));
+
+    assert.equal(status, 0);
+    assert.match(stdout, /informing=\[\{"name":"flagd"/);
   });
 });
 

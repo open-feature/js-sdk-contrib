@@ -95,6 +95,8 @@ jobs:
     name: TCK discovery
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read # the repository's default token can write
     outputs:
       blocking: ${{ steps.discover.outputs.blocking }}
       informing: ${{ steps.discover.outputs.informing }}
@@ -123,6 +125,8 @@ jobs:
     if: needs.tck-discover.outputs.blocking != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read # the repository's default token can write
     strategy:
       fail-fast: false
       matrix:
@@ -142,6 +146,8 @@ jobs:
     if: needs.tck-discover.outputs.informing != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read # the repository's default token can write
     strategy:
       fail-fast: false
       matrix:

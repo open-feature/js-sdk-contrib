@@ -1,9 +1,11 @@
 // node --test .github/scripts/*.test.mjs
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { main, problems, suiteFiles } from './tck-verify.mjs';
 
 const PROJECT = 'libs/providers/flagd';
@@ -68,6 +70,13 @@ describe('the results of a conformance run', () => {
     assert.match(found(file(inProcess, passed, odd), file(rpc, passed))[0], /without a reason/);
   });
 
+  it('report a file that ran and was not expected, which nothing checked', () => {
+    const elsewhere = join(root, PROJECT, 'src/tck/__tests__/extra.ts');
+    assert.deepEqual(found(file(inProcess, passed), file(rpc, passed), file(elsewhere, passed)), [
+      `${PROJECT}/src/tck/__tests__/extra.ts: in Jest's results but not a file this check expects, so unchecked`,
+    ]);
+  });
+
   it('are refused for a suite with no spec file', () => {
     assert.deepEqual(problems(root, [], { testResults: [] }), ['the suite has no spec file']);
   });
@@ -79,5 +88,20 @@ describe('the results of a conformance run', () => {
     };
     assert.equal(run([file(inProcess, passed), file(rpc, passed)]), 0);
     assert.equal(run([file(rpc, passed)]), 1);
+  });
+
+  it('are checked when the script is started through a symlink', () => {
+    const link = join(root, 'linked.mjs');
+    symlinkSync(fileURLToPath(new URL('./tck-verify.mjs', import.meta.url)), link);
+    const results = write('results.json', JSON.stringify({ testResults: [file(rpc, passed)] }));
+
+    const { status, stdout } = spawnSync(
+      process.execPath,
+      [link, '--root', root, '--project-root', PROJECT, '--results', results],
+      { encoding: 'utf8' },
+    );
+
+    assert.match(stdout, /in-process\.spec\.ts: not in Jest's results/);
+    assert.equal(status, 1);
   });
 });

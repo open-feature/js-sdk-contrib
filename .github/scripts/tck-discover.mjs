@@ -12,8 +12,7 @@
  * be determined.
  */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,16 +36,17 @@ function filesUnder(dir) {
   });
 }
 
-/** The projects nx knows, with their targets and what they depend on. */
-export function readGraph(root) {
-  const dir = mkdtempSync(join(tmpdir(), 'tck-graph-'));
-  try {
-    const file = join(dir, 'graph.json');
-    execFileSync('npx', ['nx', 'graph', `--file=${file}`], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
-    return JSON.parse(readFileSync(file, 'utf8')).graph;
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+/**
+ * The projects nx knows, with their targets and what they depend on.
+ *
+ * Asked through nx's own API, which throws where a project cannot be read; `nx graph --file` writes
+ * what it could make of the workspace and succeeds.
+ */
+export async function readGraph(root) {
+  // nx takes the workspace from the working directory, when it is first loaded.
+  process.chdir(root);
+  const { default: devkit } = await import('@nx/devkit');
+  return devkit.createProjectGraphAsync();
 }
 
 /** The projects that have a conformance suite. */
@@ -100,13 +100,19 @@ export function dependsOn(root, graph, suite) {
   const needed = new Set([suite.path]);
   const visited = new Set();
   const pending = [suite.project];
+  const literal = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   for (const folder of components) {
-    const name = basename(folder).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    // A whole path segment: between slashes or quotes, as in '../flagd/' or join(dir, 'flagd').
-    if (folder !== suite.path && new RegExp(`(?<=[/'"\`])${name}(?=[/'"\`])`).test(referring)) {
+    const projects = Object.keys(graph.nodes).filter((project) => graph.nodes[project].data.root === folder);
+    const named = [
+      // The folder's name as a whole path segment, as in '../flagd/' or join(dir, 'flagd').
+      `(?<=[/'"\`])${literal(basename(folder))}(?=[/'"\`])`,
+      // Or the nx project by name, as in "projects": ["providers-flagd"] or "providers-flagd:generate".
+      ...projects.map((project) => `(?<=['"\`])${literal(project)}(?=['"\`:])`),
+    ];
+    if (folder !== suite.path && new RegExp(named.join('|')).test(referring)) {
       needed.add(folder);
-      pending.push(...Object.keys(graph.nodes).filter((project) => graph.nodes[project].data.root === folder));
+      pending.push(...projects);
     }
   }
 
@@ -141,6 +147,10 @@ export function select(root, graph, changed) {
   for (const file of changed) {
     const component = componentOf(file);
     if (component) {
+      // Gone from the tree, deleted or renamed: what depended on it cannot be derived any more.
+      if (!existsSync(resolve(root, component))) {
+        return found;
+      }
       touched.add(component);
     } else if (!isDocumentation(file)) {
       return found;
@@ -189,6 +199,16 @@ export function matrix(root, selected) {
   return lists;
 }
 
+/** An error's message and those nx nests in it, which are the ones naming the file, on one line. */
+function reasons(error) {
+  const nested = error.getErrors?.() ?? error.errors ?? [];
+  return [error, ...nested]
+    .map(({ message }) => message)
+    .join(' ')
+    .split(/\s+/)
+    .join(' ');
+}
+
 /** `--name value` pairs, and `--changed` followed by any number of files. */
 function options(args) {
   const found = {};
@@ -203,11 +223,17 @@ function options(args) {
   return found;
 }
 
-export function main(args, { say = console.log, output = process.env.GITHUB_OUTPUT } = {}) {
+export async function main(args, { say = console.log, output = process.env.GITHUB_OUTPUT } = {}) {
   const given = options(args);
   const root = resolve(given.root ?? '.');
   // `--graph` and `--changed` stand in for nx and git, to try a case by hand.
-  const graph = given.graph ? JSON.parse(readFileSync(given.graph, 'utf8')).graph : readGraph(root);
+  let graph;
+  try {
+    graph = given.graph ? JSON.parse(readFileSync(given.graph, 'utf8')).graph : await readGraph(root);
+  } catch (error) {
+    say(`::error::tck: nx cannot read the workspace: ${reasons(error)}`);
+    return 1;
+  }
 
   const stray = strayMarkers(root, graph);
   if (stray.length) {
@@ -228,6 +254,8 @@ export function main(args, { say = console.log, output = process.env.GITHUB_OUTP
   return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exit(main(process.argv.slice(2)));
+// Node resolves a symlinked script before it names the module, so the argument has to be resolved too,
+// or the script would do nothing and exit 0.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exit(await main(process.argv.slice(2)));
 }

@@ -6,7 +6,7 @@
  * suite runs to say otherwise. So from outside: every suite file is in the results, at least one TCK
  * scenario ran in each, and no TCK scenario is pending without the library's reason for skipping it.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,7 +41,13 @@ export function problems(root, files, results) {
   }
   const reported = new Map(results.testResults.map((result) => [resolve(result.name), result.assertionResults]));
 
-  return files.flatMap((file) => {
+  // The list of files comes from a naming convention; a Jest config that matches more would run
+  // files nothing here looks at.
+  const unexpected = [...reported.keys()]
+    .filter((file) => !files.includes(file))
+    .map((file) => `${relative(root, file)}: in Jest's results but not a file this check expects, so unchecked`);
+
+  const checked = files.flatMap((file) => {
     const name = relative(root, file);
     const tests = reported.get(file);
     if (!tests) {
@@ -61,6 +67,8 @@ export function problems(root, files, results) {
         : []),
     ];
   });
+
+  return [...checked, ...unexpected];
 }
 
 export function main(args, say = console.log) {
@@ -80,6 +88,8 @@ export function main(args, say = console.log) {
   return found.length ? 1 : 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Node resolves a symlinked script before it names the module, so the argument has to be resolved too,
+// or the script would do nothing and exit 0.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }
