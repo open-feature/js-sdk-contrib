@@ -367,6 +367,21 @@ export function runProviderTck(options: TckOptions): void {
   const extensions = features.filter(({ canonical }) => !canonical).map(({ uri }) => uri);
 
   describe(`tck [${options.name}]`, () => {
+    // No retries for the suite, whatever the file asks for: a later attempt must not turn a failure
+    // into a pass, and Jest can fail an attempt where nothing here sees it, by a timeout, an error
+    // thrown from the provider's background or a hook of the adopter's own. jest-circus reads the
+    // count of each block after its beforeAll hooks, and of every block inside it, so this is set
+    // here and put back for whatever follows.
+    const retryTimes = Symbol.for('RETRY_TIMES');
+    let asked: number | undefined;
+    beforeAll(() => {
+      asked = (globalThis as Record<symbol, unknown>)[retryTimes] as number | undefined;
+      jest.retryTimes(0);
+    });
+    afterAll(() => {
+      jest.retryTimes(asked ?? 0);
+    });
+
     beforeAll(() => {
       // eslint-disable-next-line no-console
       console.log(

@@ -241,8 +241,8 @@ every capability as **claimed**, **not claimed** or **not expressible** in JavaS
 that is not claimed and has a `MUST` behind it is marked: `@lifecycle`, `@unavailable`, `@object`.
 
 "Ran" means Jest started the scenario. Only the capability gate may skip a canonical one, so `-t`,
-`it.only` or a skip of any other kind leaves a run that does not pass, and a retry or a second attempt
-does not turn a failure into a pass. **A filter that matches nothing in a file cannot be detected by
+`it.only` or a skip of any other kind leaves a run that does not pass. The suite turns
+`jest.retryTimes` off for its own tests, so that no later attempt turns a failure into a pass. **A filter that matches nothing in a file cannot be detected by
 the library**: Jest then runs no hooks and reports the file as skipped, so a CI job has to check that
 scenarios ran.
 

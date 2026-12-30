@@ -87,18 +87,22 @@ describe('a failure in a suite that retries', () => {
     expect(retried('').status).toBe(0);
   }, 60_000);
 
-  it('stays a failure of its scenario, whatever the retry says', () => {
-    const { status, output, tests } = retried('scenario');
+  it.each(['scenario', 'hang', 'uncaught', 'before', 'after'])(
+    'stays a failure where the first attempt fails by %s',
+    (fault) => {
+      const { status, output, tests } = retried(fault);
 
-    expect(output).toContain('failed in an earlier attempt, and a retry does not undo that');
+      expect(tests.filter((test) => test.status === 'failed')).toHaveLength(1);
+      expect(status).toBe(1);
+    },
+    60_000,
+  );
+
+  it('stays a failure where the first preparation of the backend fails', () => {
+    const { status, output, tests } = retried('hook');
+
+    expect(output).toContain('a hook failed: Error: the backend did not reset');
     expect(tests.filter((test) => test.status === 'failed')).toHaveLength(1);
-    expect(status).toBe(1);
-  }, 60_000);
-
-  it('stays a failure of the run where a hook failed and its retry did not', () => {
-    const { status, output } = retried('hook');
-
-    expect(output).toContain('a hook failed, and a retry does not undo that: Error: the backend did not reset');
     expect(status).toBe(1);
   }, 60_000);
 });
