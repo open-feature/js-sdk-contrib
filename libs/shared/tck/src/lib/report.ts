@@ -203,7 +203,7 @@ export function pairPickles(
   }
 
   return scenarios.map((scenario, position) => {
-    const { pickle } = compiled[position];
+    const pickle = compiled[position];
     if (pickle.name !== scenario.title) {
       throw new Error(
         `tck: ${uri}: jest-cucumber's scenario ${position} is "${scenario.title}" but the pickle at ` +

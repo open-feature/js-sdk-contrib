@@ -1,6 +1,6 @@
 import { arch, platform, release } from 'node:os';
 import { generateMessages } from '@cucumber/gherkin';
-import type { Envelope, GherkinDocument, Meta, Pickle, Scenario, TableRow, TestStepResult } from '@cucumber/messages';
+import type { Envelope, GherkinDocument, Meta, Pickle, Scenario, TestStepResult } from '@cucumber/messages';
 import type { TestStepResultStatus } from '@cucumber/messages';
 import { IdGenerator, SourceMediaType, TimeConversion, version } from '@cucumber/messages';
 import { ownVersion } from './versions';
@@ -26,38 +26,20 @@ const MEDIA_TYPE = SourceMediaType.TEXT_X_CUCUMBER_GHERKIN_PLAIN;
 /** Names this harness as the implementation that produced a stream. */
 const IMPLEMENTATION = '@openfeature/tck';
 
-/** One scenario the Gherkin compiler produced from a feature file. */
-export interface PickledScenario {
-  /**
-   * The pickle, which **is** the scenario's identity in the stream.
-   *
-   * `pickle.id` is unique per scenario, including per row of a Scenario Outline, and
-   * `pickle.astNodeIds` points at the AST nodes it came from: one entry for a plain scenario, and
-   * for an outline row a second entry naming the `TableRow` in the `GherkinDocument`. That is what
-   * distinguishes the eleven rows of `errors.feature`'s type-mismatch matrix, which share a name
-   * even after substitution because the outline's title has no placeholders in it.
-   */
-  pickle: Pickle;
-  /**
-   * The `Examples` row this scenario came from, keyed by column header, or absent for a scenario
-   * that is not an outline row.
-   *
-   * It is not emitted -- the stream already identifies the row, and better. It is read here so the
-   * harness can name a row in its own diagnostics, where an AST node id is useless to a reader.
-   */
-  example?: Record<string, string>;
-}
-
 /** One feature file's static messages, and the scenarios it defines. */
 export interface FeatureMessages {
   /** `Source`, `GherkinDocument` and one `Pickle` per scenario, in that order. */
   envelopes: readonly Envelope[];
   /**
-   * Every scenario the feature defines, in the order the harness plans them: every plain scenario
-   * in file order, then every row of every outline. That is the order `autoBindSteps` defines
-   * scenarios in, which is what lets the plan pair them up positionally.
+   * The pickle of every scenario the feature defines, in the order the harness plans them: every
+   * plain scenario in file order, then every row of every outline. That is the order `planScenarios`
+   * gives, which is what lets the two be paired by position.
+   *
+   * A pickle **is** its scenario's identity in the stream. `id` is unique per scenario, including per
+   * row of a Scenario Outline, and `astNodeIds` names the AST nodes it came from: for an outline row,
+   * a second one naming the `TableRow` in the `GherkinDocument`.
    */
-  planned: readonly PickledScenario[];
+  planned: readonly Pickle[];
 }
 
 /**
@@ -100,17 +82,7 @@ export function readFeatureMessages(uri: string, source: string, newId: IdGenera
   // matching on the keyword, which is dialect-dependent.
   const plain = scenarios.filter((scenario) => scenario.examples.length === 0);
   const outlines = scenarios.filter((scenario) => scenario.examples.length > 0);
-  const rows = exampleRows(scenarios);
-
-  const planned: PickledScenario[] = [
-    ...plain.flatMap((scenario) => (byScenario.get(scenario.id) ?? []).map((pickle) => ({ pickle }))),
-    ...outlines.flatMap((scenario) =>
-      (byScenario.get(scenario.id) ?? []).map((pickle) => ({
-        pickle,
-        ...(rows.get(pickle.astNodeIds[1] ?? '') ? { example: rows.get(pickle.astNodeIds[1] ?? '') } : {}),
-      })),
-    ),
-  ];
+  const planned = [...plain, ...outlines].flatMap((scenario) => byScenario.get(scenario.id) ?? []);
 
   if (planned.length !== pickles.length) {
     throw new Error(
@@ -130,40 +102,6 @@ function astScenarios(document: GherkinDocument): Scenario[] {
   return (document.feature?.children ?? [])
     .flatMap((child) => (child.rule ? child.rule.children : [child]))
     .flatMap((child) => (child.scenario ? [child.scenario] : []));
-}
-
-/** Every Examples row in a document, keyed by the `TableRow` id a pickle names it with. */
-function exampleRows(scenarios: readonly Scenario[]): Map<string, Record<string, string>> {
-  const rows = new Map<string, Record<string, string>>();
-
-  for (const scenario of scenarios) {
-    for (const examples of scenario.examples) {
-      const headers = (examples.tableHeader?.cells ?? []).map((cell) => cell.value);
-      for (const row of examples.tableBody) {
-        rows.set(row.id, rowValues(headers, row));
-      }
-    }
-  }
-
-  return rows;
-}
-
-/**
- * One Examples row keyed by column header, with the cell contents verbatim as strings.
- *
- * Gherkin has no types, so `1` stays `"1"` and nothing here decides otherwise. The cell count is
- * checked even though the parser rejects an inconsistent table before this can see one: a row keyed
- * wrongly reads as a fact about a scenario that did not run, which is worse than a loud failure.
- */
-function rowValues(headers: readonly string[], row: TableRow): Record<string, string> {
-  if (row.cells.length !== headers.length) {
-    throw new Error(
-      `tck: the Examples row at line ${row.location.line} has ${row.cells.length} cells ` +
-        `but its header has ${headers.length}`,
-    );
-  }
-
-  return Object.fromEntries(headers.map((header, position) => [header, row.cells[position].value]));
 }
 
 /** What a test case's single step reports. */
@@ -201,7 +139,7 @@ export class ConformanceMessages {
   addFeature(feature: FeatureMessages): void {
     this.staticEnvelopes.push(...feature.envelopes);
 
-    for (const { pickle } of feature.planned) {
+    for (const pickle of feature.planned) {
       const testCaseId = this.newId();
       const testStepId = this.newId();
 
