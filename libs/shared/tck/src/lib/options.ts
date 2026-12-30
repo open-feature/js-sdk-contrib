@@ -206,7 +206,10 @@ export interface TckOptions {
   eventTimeoutMs?: number;
 
   /**
-   * How long to wait for a provider to reach `READY` during initialisation, in milliseconds.
+   * How long to wait for a provider to reach a state, in milliseconds: `READY` during
+   * initialisation, and the `READY`, `STALE` or `ERROR` a scenario expects the client to be in. It
+   * also bounds a direct shutdown or initialize call, and how long the end of a scenario waits for a
+   * registration still pending.
    *
    * @default 30000
    */

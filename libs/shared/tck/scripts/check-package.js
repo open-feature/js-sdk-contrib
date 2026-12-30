@@ -11,7 +11,8 @@ const { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } = require('no
 const { join, resolve } = require('node:path');
 
 const root = resolve(__dirname, '..', '..', '..', '..');
-const built = join(root, 'dist', 'libs', 'shared', 'tck');
+// Another directory only for the check's own test.
+const built = process.argv[2] ?? join(root, 'dist', 'libs', 'shared', 'tck');
 
 /** Runs inside the consumer, so it may use nothing from this file. */
 function verify(tck, fs, path) {
@@ -29,6 +30,9 @@ function verify(tck, fs, path) {
   }
 }
 
+/** Every file an `exports` map can lead to, whatever conditions it takes to get there. */
+const targets = (entry) => (typeof entry === 'string' ? [entry] : Object.values(entry ?? {}).flatMap(targets));
+
 const REQUIRE = ['-e', `(${verify})(require('@openfeature/tck'), require('node:fs'), require('node:path'))`];
 const IMPORT = [
   '--input-type=module',
@@ -44,6 +48,7 @@ const ENTRIES = {
 };
 
 // Under dist/, so that the peer dependencies resolve from the workspace's node_modules.
+mkdirSync(join(root, 'dist'), { recursive: true });
 const consumer = mkdtempSync(join(root, 'dist', 'tck-package-check-'));
 const failures = [];
 
@@ -59,6 +64,10 @@ try {
   const manifest = JSON.parse(readFileSync(join(scope, 'tck', 'package.json'), 'utf8'));
   if (manifest.module) {
     failures.push(`package.json has a "module" field, ${manifest.module}, the ES build`);
+  }
+  // Loading cannot try every condition there is, so the targets are read as well.
+  for (const target of targets(manifest.exports).filter((file) => file.endsWith('index.esm.js'))) {
+    failures.push(`"exports" leads to the ES build: ${target}`);
   }
 
   for (const [entry, args] of Object.entries(ENTRIES)) {

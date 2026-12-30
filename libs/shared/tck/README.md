@@ -82,7 +82,7 @@ control-API document are **packaged with the library**: adoption needs no submod
 | `includeTags`            | —              | run only extension scenarios carrying one of these tags  |
 | `excludeTags`            | —              | skip extension scenarios carrying one of these tags      |
 | `eventTimeoutMs`         | `12000`        | time to observe a backend change                         |
-| `readyTimeoutMs`         | `30000`        | time to reach `READY`                                    |
+| `readyTimeoutMs`         | `30000`        | time to reach `READY`, `STALE` or `ERROR`                |
 
 `eventTimeoutMs` is the knob that matters: set it to comfortably exceed your provider's worst-case
 detection latency, or the suite reports timeouts that are really impatience.
