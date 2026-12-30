@@ -252,23 +252,21 @@ export function unexecutedScenarios(
  * The name a skipped scenario is reported under.
  *
  * The reason travels in the name because Jest has nowhere else to put it. **The wordings for the two
- * cases differ deliberately**: a capability the provider declined to declare says something about the
- * provider, and one this SDK cannot express says nothing about it at all, so the second carries the
- * language property with it rather than leaving it a lookup away in `Capability`.
+ * cases differ deliberately**: a capability that is not claimed says something about the provider, and
+ * one this SDK cannot express says nothing about it at all, so the second carries the language
+ * property with it rather than leaving it a lookup away in `Capability`.
  *
  * A scenario is gated by *every* capability tag that applies to it, so both clauses are emitted when
  * both apply, each naming its own capabilities.
  *
  * **The reasons are tiered**, and the first applicable tier reports alone:
  *
- *  1. Hard vocabulary checks fail instead of skipping, so they precede everything here: a canonical
- *     tag that is reserved or unknown fails the whole run, and a reserved tag on an extension
- *     scenario fails that scenario.
- *  2. The adopter's own tag selection.
- *  3. The capabilities: those the provider did not declare and those this SDK cannot express.
+ *  1. The adopter's own tag selection, which only an extension scenario can meet.
+ *  2. The capabilities: those not claimed and those this SDK cannot express.
  *
- * Two above three is the ordering that matters: a scenario the adoption *deselected* was never put
- * to anything, so there is no capability to report as withheld or as unaskable.
+ * In that order, because a scenario the adoption *deselected* was never put to anything, so there is
+ * no capability to report as not claimed or as unaskable. A reserved or an unknown canonical tag and
+ * a scenario that cannot be bound are not skips, and do not reach here.
  */
 export function skipDisplayName(scenario: PlannedScenario): string {
   const undeclared = scenario.missing.filter((capability) => !isInexpressible(capability));

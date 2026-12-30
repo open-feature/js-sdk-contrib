@@ -394,6 +394,8 @@ export function checkOptions(options: ContainerizedTckOptions): void {
  *   backendPorts: [8013],
  *   newProvider: (endpoint) => new MyProvider({ host: endpoint.host, port: endpoint.port(8013) }),
  *   newUnavailableProvider: () => new MyProvider({ host: 'localhost', port: 9999 }),
+ *   // Nothing is claimed by default; @unavailable, which the factory above is for, needs @lifecycle.
+ *   capabilities: [Capability.Lifecycle, Capability.UnavailableInit],
  * });
  * ```
  *
