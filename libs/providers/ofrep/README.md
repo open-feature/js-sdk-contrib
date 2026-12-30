@@ -142,14 +142,10 @@ drift onto different backends — discovers the mapped ports, and drives the bac
 OFREP is a protocol rather than a product, so any conformant server would do; a conformance result
 is a claim about that exact image tag.
 
-**Scope: this package only.** [`libs/providers/ofrep-web`](../ofrep-web/README.md) is deliberately
-not adopted. It is the only OFREP provider in this repository with events, a STALE state and a
-failable initialisation — the parts of the contract the suite is most useful for — but none of them
-can be exercised against flagd: flagd's OFREP handler never writes an `ETag` and never reads
-`If-None-Match`, so the `304` path the web provider's polling depends on is unreachable, and its
-bulk response carries no `eventStreams` field, so the SSE path is unreachable too. Adopting it
-against this backend would declare capabilities that the backend, not the provider, makes
-untestable. It waits for a neutral OFREP testbed.
+**Scope: this package only.** [`libs/providers/ofrep-web`](../ofrep-web/README.md) is not adopted yet, although it is the only
+OFREP provider in this repository with events, a STALE state and a failable initialisation — the parts of the contract the
+suite is most useful for. Nothing in the backend is known to prevent it: the pinned testbed's flagd sends an `ETag` with its
+bulk response, answers a matching `If-None-Match` with `304` and advertises an SSE stream in `eventStreams`.
 
 **The suite lives in `src/tck/`, behind a `tck` target**, which is what keeps it out of the default
 build and out of CI: it sits in a Jest project of its own
