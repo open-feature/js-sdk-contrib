@@ -262,14 +262,14 @@ Nor does the library see everything that fails a test. **A Jest hook of your own
 error thrown from your provider's background**, fails the test in Jest while the suite's own summary
 may still say `PASSED`. Jest's exit code and results decide.
 
-**Some failures leave no result at all.** Where a run-integrity check fails or cannot be performed, a
-tag the library does not know on a canonical scenario, a reserved tag on any scenario, a capability
-that gates nothing, or a canonical feature that cannot be read or bound, the suite file fails while
-Jest collects it: nothing runs, neither result is printed, and nothing is reported. The same holds
-for `extensionSteps` that do not load where there is no `extensionFeatures` for them: with no own tests
-to fail, the configuration is wrong. A run in which no canonical scenario ran, because the backend
-never started for instance, says "no result" as well. Neither kind of run writes a
-[conformance report](#conformance-reports).
+**Some failures leave no result at all.** Where a run-integrity check fails or cannot be performed,
+assets that are not those of the recorded revision, a tag the library does not know on a canonical
+scenario, a reserved tag on any scenario, a capability that gates nothing, or a canonical feature that
+cannot be read or bound, the suite file fails while Jest collects it: nothing runs, neither result is
+printed, and nothing is reported. The same holds for `extensionSteps` that do not load where there is
+no `extensionFeatures` for them: with no own tests to fail, the configuration is wrong. A run in which
+no canonical scenario ran, because the backend never started for instance, says "no result" as well.
+Neither kind of run writes a [conformance report](#conformance-reports).
 
 ## Running it
 
@@ -489,32 +489,11 @@ regenerates [`src/lib/revision.ts`](./src/lib/revision.ts), so the revision a re
 refreshed by the same command that checks the artifacts out; the file is committed, because a plain
 `jest` invocation does not go through Nx.
 
-That dependency is a build-graph edge rather than a check. It covers runs through Nx; a plain `jest`
-run reads whatever the checkout holds, and nothing yet compares the assets with the pin or records
-which revision a run read. That gap is for the conformance report
-([js-sdk-contrib#1610](https://github.com/open-feature/js-sdk-contrib/pull/1610)) to close: recording
-the revision is not enough, it has to be compared with the assets where the scenarios run. The failure the edge exists to stop happened here once before it: a rebase moved the
-gitlink, the working tree stayed on the previous pin, and the suite ran anyway, reporting
-byte-identical numbers against the wrong assets.
-
-**The edge has to be on every target that executes scenarios, not only on this library's.** It was
-missing from the Flagsmith adoption's `tck` target while flagd's and OFREP's had it, so that suite
-could run against whatever the submodule happened to hold and name whatever `revision.ts` happened
-to say. Appendix F now states this as a `MUST`: the revision check belongs where the scenarios
-execute, not only in the TCK implementation's own tests.
-
-**Two things here still decline rather than fail, and both are recorded rather than fixed.**
-`write-revision.js` returns without writing — and exits zero — when git is absent, when the
-submodule is not checked out, or when git resolves some other repository; it then keeps the
-committed revision, which is the right call for a source tree with no git metadata and the wrong one
-for a linked worktree, where the answer it keeps can be a commit the assets on disk are not from.
-And nothing compares the assets against the pin at run time at all: the closest guard is
-[`scenarioRunner.spec.ts`](./src/lib/scenarioRunner.spec.ts)' "a canonical scenario for every
-declarable capability", which catches a stale asset set only from `nx test tck` — the implementation's
-own suite, not an adopter's run. What _is_ in force at execution time is the pair of vocabulary
-checks in [`runProviderTck.ts`](./src/lib/runProviderTck.ts): a canonical tag this library does not
-know fails the run, and so does a reserved tag a canonical scenario has started carrying. Those
-catch assets that moved **ahead** of the vocabulary; neither catches assets that lag behind it.
+That dependency is a build-graph edge, and a plain `jest` run does not go through it. So the check is
+also where the scenarios execute, as Appendix F requires: in a checkout, `spec/` has to be at the
+revision [`src/lib/revision.ts`](./src/lib/revision.ts) records, with its assets unchanged. Where it is
+not, or git cannot say, the run has [no result](#what-a-run-says). The published package carries the
+assets as its own content, with no pin that they could have drifted from, and is not checked.
 
 ## Known gaps
 

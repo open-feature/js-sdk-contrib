@@ -28,6 +28,7 @@ import {
   reportDirectory,
   writeConformanceReport,
 } from './report';
+import { revisionProblem } from './revisionCheck';
 import { resolveBackendType } from './control';
 import { endScenario } from './registration';
 import type { PlannedScenario, RunRecord } from './scenarioRunner';
@@ -248,6 +249,12 @@ export function runProviderTck(options: TckOptions): void {
   // for canonical-ness that a future caller could forget.
   const adopterFilter = adopterTagFilter(adopterTags);
   const extensionTagFilter = [tagFilter, adopterFilter].filter(Boolean).join(' and ') || undefined;
+
+  // Before a feature file is read: they have to be the ones of the revision this library records.
+  const drifted = revisionProblem();
+  if (drifted) {
+    throw noResult(options.name, drifted);
+  }
 
   // What is wrong with the adopter's own files fails the own tests and leaves the canonical scenarios
   // to run.
