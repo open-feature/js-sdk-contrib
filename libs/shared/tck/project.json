@@ -28,7 +28,8 @@
       "options": {
         "commands": [
           "tsc --noEmit -p libs/shared/tck/tsconfig.lib.json",
-          "tsc --noEmit -p libs/shared/tck/tsconfig.spec.json"
+          "tsc --noEmit -p libs/shared/tck/tsconfig.spec.json",
+          "node libs/shared/tck/scripts/check-package.js"
         ],
         "parallel": false
       }
@@ -54,6 +55,7 @@
         "outputPath": "dist/libs/shared/tck",
         "entryFile": "libs/shared/tck/src/index.ts",
         "tsConfig": "libs/shared/tck/tsconfig.lib.json",
+        "rollupConfig": "libs/shared/tck/rollup.config.js",
         "compiler": "tsc",
         "generateExportsField": true,
         "umdName": "tck",
