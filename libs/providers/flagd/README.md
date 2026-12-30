@@ -261,6 +261,9 @@ This provider adopts the [OpenFeature Provider TCK](../../shared/tck/README.md),
 npx nx tck providers-flagd
 ```
 
+Run it without `--experimental-vm-modules` in `NODE_OPTIONS`: the e2e suite needs that flag, but this one fails to load with
+it. If your shell sets it, clear it for the run with `NODE_OPTIONS= npx nx tck providers-flagd`.
+
 It needs a **Docker daemon**. The suite brings up
 [`libs/shared/tck-backend/docker-compose.yaml`](../../shared/tck-backend/docker-compose.yaml) itself
 — a pinned flagd-testbed image, shared with the OFREP adoption so the two cannot drift onto
