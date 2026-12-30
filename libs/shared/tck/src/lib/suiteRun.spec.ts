@@ -98,10 +98,21 @@ describe('a failure in a suite that retries', () => {
     60_000,
   );
 
+  it('notes a hook once, however it ends after Jest has given up on it', () => {
+    const { status, output } = retried('late');
+
+    expect(output).toContain('a hook failed: Error: it did not finish in time');
+    expect(output).not.toContain('a hook failed: Error: the backend did not reset in time');
+    expect(status).toBe(1);
+  }, 60_000);
+
   it('stays a failure where the first preparation of the backend fails', () => {
     const { status, output, tests } = retried('hook');
 
     expect(output).toContain('a hook failed: Error: the backend did not reset');
+    // Its body never ran, and it is a scenario that failed all the same.
+    expect(output).toContain('failed: gherkin/errors.feature: ');
+    expect(output).not.toContain('did not run');
     expect(tests.filter((test) => test.status === 'failed')).toHaveLength(1);
     expect(status).toBe(1);
   }, 60_000);

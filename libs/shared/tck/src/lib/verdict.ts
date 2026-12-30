@@ -158,8 +158,8 @@ export function describeRun(run: {
     // Jest can fail a test for what the suite never sees, so a pass here is not the last word.
     ...(run.ran && (!verdict.conformance.length || ownResult === 'PASSED')
       ? [
-          '  PASSED covers what the suite saw: an error from the provider’s background or a hook of your own can ' +
-            'still fail a test, and Jest’s exit code decides.',
+          '  PASSED covers what the suite saw: a hook of your own, or an error from the background outside a ' +
+            'canonical scenario, can still fail the run, and Jest’s exit code decides.',
         ]
       : []),
     `  backend control: ${backendType}`,

@@ -53,14 +53,18 @@ export interface BackendControl {
   readonly backendType?: BackendType;
 }
 
+const BACKEND_TYPES: readonly string[] = ['http', 'in-process', 'custom'] satisfies BackendType[];
+
 /**
- * How a control drove the backend, for the report, with silence resolving to `'custom'`.
+ * How a control drove the backend, for the report, with silence and anything the specification does
+ * not name resolving to `'custom'`.
  *
  * The single place the default lives, so a control that states nothing is reported as the weakest
  * honest claim rather than as the normative path it never took.
  */
 export function resolveBackendType(control: BackendControl): BackendType {
-  return control.backendType ?? 'custom';
+  const stated = control.backendType;
+  return stated && BACKEND_TYPES.includes(stated) ? stated : 'custom';
 }
 
 /**

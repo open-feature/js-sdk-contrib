@@ -111,6 +111,10 @@ async function startStableProvider(state: TckState): Promise<void> {
   state.provider = provider;
 
   const domain = domainFor(state.options);
+  // The conformance report names the provider as the provider names itself, not as the suite
+  // names it. Recorded before registration so that a provider whose initialisation fails is
+  // still identified.
+  state.providerName = provider.metadata?.name || state.providerName;
 
   try {
     await withTimeout(
@@ -141,6 +145,7 @@ async function startUnavailableProvider(state: TckState): Promise<void> {
   const provider = await state.options.newUnavailableProvider();
   state.provider = provider;
   const domain = domainFor(state.options);
+  state.providerName = provider.metadata?.name || state.providerName;
 
   // Not awaited: the scenario bounds how long the provider may take to report that it can reach
   // nothing, and waiting here would spend that time before the bound starts. Registration itself is

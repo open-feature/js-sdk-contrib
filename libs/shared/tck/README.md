@@ -258,17 +258,19 @@ So call `runProviderTck` at the top level of the file and unconditionally, and h
 Jest's results (`--json`): every suite file is in them, at least one TCK scenario ran in each, and no
 TCK scenario is pending without the library's `— SKIPPED:` reason.
 
-Nor does the library see everything that fails a test. **A Jest hook of your own that fails, or an
-error thrown from your provider's background**, fails the test in Jest while the suite's own summary
-may still say `PASSED`. Jest's exit code and results decide.
+Nor does the library see everything that fails a run. An error thrown from your provider's background
+during a canonical scenario does fail that scenario. **A Jest hook of your own that fails, a stack
+that cannot be taken down, or a background error outside a canonical scenario** fails Jest's run while
+the suite's own summary, and a report, may still say passed. Jest's exit code and results decide.
 
-**Some failures leave no result at all.** Where a run-integrity check fails or cannot be performed, a
-tag the library does not know on a canonical scenario, a reserved tag on any scenario, a capability
-that gates nothing, or a canonical feature that cannot be read or bound, the suite file fails while
-Jest collects it: nothing runs, neither result is printed, and nothing is reported. The same holds
-for `extensionSteps` that do not load where there is no `extensionFeatures` for them: with no own tests
-to fail, the configuration is wrong. A run in which no canonical scenario ran, because the backend
-never started for instance, says "no result" as well.
+**Some failures leave no result at all.** Where a run-integrity check fails or cannot be performed,
+assets that are not those of the recorded revision, a tag the library does not know on a canonical
+scenario, a reserved tag on any scenario, a capability that gates nothing, or a canonical feature that
+cannot be read or bound, the suite file fails while Jest collects it: nothing runs, neither result is
+printed, and nothing is reported. The same holds for `extensionSteps` that do not load where there is
+no `extensionFeatures` for them: with no own tests to fail, the configuration is wrong. A run in which
+no canonical scenario ran, because the backend never started for instance, says "no result" as well.
+Neither kind of run writes a [conformance report](#conformance-reports).
 
 ## Running it
 
@@ -296,6 +298,88 @@ ignore a subdirectory of another.
 Both `tck` targets set `passWithNoTests: false`, overriding the workspace default, so a run that
 collects nothing fails rather than going green — the failure mode a relocated suite has, and the
 reason the setting is worth more after a move than before.
+
+## Conformance reports
+
+Set `TCK_REPORT_DIR` and each suite writes two files: an envelope at `<dir>/<name>.json`, conforming
+to the [report schema][report-schema] in the specification, and the results it points at, at
+`<dir>/<name>.ndjson`. Unset means no report, which is not an error; several suites in one run write
+their own pair each, so flagd's two resolvers do not collide. **Suite names must be unique** among the
+suites reporting into one directory, or one report replaces another; characters that do not belong in a
+file name become hyphens, so `a/b` and `a-b` are one name here. It is an environment variable rather
+than a `TckOptions` field so that emitting a report is a property of the _run_ rather than of the
+code: whoever wants one sets it, and no adopter changes a line to publish one.
+
+```console
+$ TCK_REPORT_DIR=./reports npx jest
+$ jq -r 'select(.testStepFinished).testStepFinished.testStepResult.status' reports/in-memory.ndjson \
+    | sort | uniq -c
+     50 PASSED
+     15 SKIPPED
+```
+
+**A report is about conformance.** It says nothing of your own tests: they show their result in the
+run's output and fail the command, so a report can say `passed` for a run whose command failed.
+
+**Which runs get one.** A report is written after the suite's verdict, for a run that passed and for
+one with a failed scenario. A run in which a canonical scenario should have run and did not — `jest
+-t`, a backend that did not start — writes none, and neither does a run with no result. Each suite
+removes the report an earlier run left at its place as soon as it starts, so what is there afterwards
+is the last run's or nothing.
+
+**The results are [Cucumber Messages][messages], not a format this project defines** — per-scenario
+outcomes, tags, Scenario Outline row identity and the executed feature source are all specified
+there already. The envelope carries only what Messages has no opinion about: what was tested, what
+the provider claims, and whether it conformed. The stream is written first and the envelope second,
+carrying a `sha256` digest of it, so an envelope never names results that have moved on.
+
+**Every canonical scenario appears exactly once**, whatever its outcome, including every one the
+capability gate skipped — which is what makes Appendix F's rule checkable by a consumer rather than
+dependent on the runner's summary.
+A scenario whose preparation or teardown failed, or did not finish, is `FAILED` even where its body
+passed or never started; a failure of the suite's own teardown is in the stream's `testRunFinished`.
+
+### Reading it
+
+| Question                | Where the answer is                                                            |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| what was in the suite   | one `Pickle` per scenario, one `TestCase` per pickle                           |
+| the outcome             | `TestStepFinished.testStepResult.status`                                       |
+| why it was skipped      | `TestStepFinished.testStepResult.message`                                      |
+| the tags it carried     | `Pickle.tags`, `Examples`-block tags included                                  |
+| which row of an outline | `Pickle.astNodeIds` — the second id is the `TableRow` in the `GherkinDocument` |
+| what actually ran       | `Source`, verbatim                                                             |
+
+`SKIPPED` is the only status either kind of skip gets — a second one is a status something
+eventually reads as a pass — so **the message says which kind it was**, and a consumer reads that
+rather than the status:
+
+```
+not claimed: @stale
+not expressible in JavaScript: @numeric-coercion -- JavaScript has a single numeric type, so "a float requested as an integer" is not expressible
+```
+
+Only the first says anything about the provider, which is also why the envelope has no
+`notApplicable` member: a capability that cannot hold in the _language_ is recorded once in
+[Appendix F][appendix-f] rather than in every report.
+
+A scenario is identified in the stream by its path relative to the spec's asset directory —
+`gherkin/errors.feature`, not a path relative to any repository root.
+
+In the envelope: `provider.name` is what the provider reports through its own metadata, while the
+suite `name` is the _configuration_ tested, so one provider with two materially different modes
+produces two reports that are not interchangeable. `declaration` is what the provider claims, and an
+input to reading the results rather than a summary of them. `conformance` is `passed` or `failed`.
+`knownDeviations` carries what the adoption declared, field for field, without the
+entries whose scenario passed, and is **absent when there is none, never emitted as `[]`**: stating
+none asserts that deviations were considered and none found, which no suite can know on the adopter's
+behalf. `tck.specRevision` comes from [`src/lib/revision.ts`](./src/lib/revision.ts), generated from
+the submodule at build time because the submodule is not part of the published package.
+
+There is no per-capability verdict, deliberately. A roll-up is derivable from the declaration and
+the stream, and a consumer computing one should count only test cases that _ran_: every scenario
+carrying a capability can be skipped for a _different_ one, so counting tag presence reports a green
+result for a question nobody asked.
 
 ## Extending the suite
 
@@ -402,15 +486,16 @@ they are the language-agnostic artifacts under `specification/assets/provider-tc
 [open-feature/spec][spec], consumed through a git submodule at `spec/` and **never copied**, so
 changes belong upstream. Adopters need none of it — `nx package` copies them into the published
 library — while contributors run `git submodule update --init libs/shared/tck/spec`, which the
-`pullSpec` target behind `nx test tck` and `nx package tck` does for you.
+`pullSpec` target behind `nx test tck` and `nx package tck` does for you. That target also
+regenerates [`src/lib/revision.ts`](./src/lib/revision.ts), so the revision a report names is
+refreshed by the same command that checks the artifacts out; the file is committed, because a plain
+`jest` invocation does not go through Nx.
 
-That dependency is a build-graph edge rather than a check. It covers runs through Nx; a plain `jest`
-run reads whatever the checkout holds, and nothing yet compares the assets with the pin or records
-which revision a run read. That gap is for the conformance report
-([js-sdk-contrib#1610](https://github.com/open-feature/js-sdk-contrib/pull/1610)) to close: recording
-the revision is not enough, it has to be compared with the assets where the scenarios run. The failure the edge exists to stop happened here once before it: a rebase moved the
-gitlink, the working tree stayed on the previous pin, and the suite ran anyway, reporting
-byte-identical numbers against the wrong assets.
+That dependency is a build-graph edge, and a plain `jest` run does not go through it. So the check is
+also where the scenarios execute, as Appendix F requires: in a checkout, `spec/` has to be at the
+revision [`src/lib/revision.ts`](./src/lib/revision.ts) records, with its assets unchanged. Where it is
+not, or git cannot say, the run has [no result](#what-a-run-says). The published package carries the
+assets as its own content, with no pin that they could have drifted from, and is not checked.
 
 ## Known gaps
 
@@ -457,5 +542,7 @@ appendix does not:
   `tsc --noEmit -p tsconfig.spec.json` today; nothing in the default build runs it.
 
 [appendix-f]: https://github.com/open-feature/spec/blob/main/specification/appendix-f-provider-conformance.md
+[messages]: https://github.com/cucumber/messages
+[report-schema]: https://github.com/open-feature/spec/blob/main/specification/assets/provider-tck/report/conformance-report.schema.json
 [spec]: https://github.com/open-feature/spec
 [tracking]: https://github.com/open-feature/spec/issues/417
