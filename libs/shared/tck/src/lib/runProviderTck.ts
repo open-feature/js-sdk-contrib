@@ -258,6 +258,14 @@ export function runProviderTck(options: TckOptions): void {
   try {
     ownDefinitions.push(...collectDefinitions(asList<StepDefinitions>(options.extensionSteps)));
   } catch (error) {
+    // Without a feature file there are no own tests to fail: the configuration is wrong, and there is
+    // no result.
+    if (!asList(options.extensionFeatures).length) {
+      throw new Error(
+        `tck [${options.name}]: no result, extensionSteps does not load and there is no extension ` +
+          `feature file it could belong to: ${String(error)}`,
+      );
+    }
     ownFailures.push({ what: 'extensionSteps', error });
   }
 

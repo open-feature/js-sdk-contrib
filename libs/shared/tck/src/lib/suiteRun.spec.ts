@@ -153,6 +153,28 @@ describe('what a run says it passed', () => {
   }, 60_000);
 });
 
+describe('step definitions that cannot be registered', () => {
+  const run = (own: string) => runJest(['fixtures/suites/ownTests.suite.ts'], [], { TCK_OWN: own });
+
+  it('fail the own tests where there is a feature file for them', () => {
+    const { status, output } = run('unregistrable');
+
+    expect(output).toContain('tck [own-tests]: conformance PASSED, own tests FAILED');
+    expect(output).toContain('extensionSteps: Error: the own definitions cannot be registered');
+    expect(status).toBe(1);
+  }, 60_000);
+
+  it('leave no result where there is no feature file', () => {
+    const { status, output, tests } = run('unregistrable-alone');
+
+    expect(output).toContain('tck [own-tests]: no result, extensionSteps does not load');
+    expect(output).toContain('the own definitions cannot be registered');
+    expect(output).not.toMatch(/(conformance|own tests) (PASSED|FAILED)/);
+    expect(tests).toEqual([]);
+    expect(status).toBe(1);
+  }, 60_000);
+});
+
 describe('a result that no test of the run shows', () => {
   it('fails the run all the same, as where a filter drops the test of a file that does not load', () => {
     const { status, output, tests } = runJest(
