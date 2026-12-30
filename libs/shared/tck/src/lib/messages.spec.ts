@@ -23,8 +23,6 @@ function recordOf(executed: PlannedScenario[], failed = new Map<PlannedScenario,
   };
 }
 
-const NOTHING_WRONG: { conformance: string[]; own: string[] } = { conformance: [], own: [] };
-
 /**
  * The results stream of a run over the canonical features without Jest: every scenario the gate
  * lets through has passed, and the others were skipped.
@@ -39,7 +37,7 @@ function run(declared: readonly Capability[]) {
   const { ndjson } = conformanceResults({
     features,
     record: recordOf(planned.filter((scenario) => !scenario.missing.length)),
-    verdict: NOTHING_WRONG,
+    problems: [],
   });
   const envelopes = parseNdjson(ndjson);
 
@@ -337,12 +335,12 @@ describe('the outcome of a scenario', () => {
   });
 
   /** The one result of a run of one scenario, and whether the run counts as successful. */
-  const resultOf = (planned: PlannedScenario, record: RunRecord, verdict = NOTHING_WRONG) => {
+  const resultOf = (planned: PlannedScenario, record: RunRecord, problems: string[] = []) => {
     const envelopes = parseNdjson(
       conformanceResults({
-        features: [{ uri: 'extensions/synthetic.feature', source, scenarios: [planned] }],
+        features: [{ uri: 'gherkin/synthetic.feature', source, scenarios: [planned] }],
         record,
-        verdict,
+        problems,
       }).ndjson,
     );
     const [pickle] = pickles(envelopes);
@@ -376,31 +374,21 @@ describe('the outcome of a scenario', () => {
     });
   });
 
-  it('is failed where the scenario cannot be bound, even behind an unclaimed capability', () => {
-    const planned = scenario({ missing: [Capability.Stale], broken: "no step definition matches 'x'" });
+  it('is skipped, never passed, where a capability is not claimed', () => {
+    const planned = scenario({ missing: [Capability.Stale] });
 
     expect(resultOf(planned, recordOf([]))).toMatchObject({
-      status: TestStepResultStatus.FAILED,
-      message: "cannot be bound: no step definition matches 'x'",
+      status: TestStepResultStatus.SKIPPED,
+      message: 'not claimed: @stale',
     });
   });
 
-  it('is skipped, never passed, where a tag selection or a filter left it out', () => {
-    expect(resultOf(scenario({ deselectedBecause: 'scenario carries @own' }), recordOf([]))).toMatchObject({
-      status: TestStepResultStatus.SKIPPED,
-      message: 'scenario carries @own',
-    });
-    expect(resultOf(scenario(), recordOf([]))).toMatchObject({
-      status: TestStepResultStatus.SKIPPED,
-      message: 'did not run: left out by a filter',
-    });
-  });
-
-  it('marks the run unsuccessful where the verdict holds something against it', () => {
+  it('marks the run unsuccessful where the verdict holds something against conformance', () => {
     const planned = scenario();
-    const verdict = { conformance: [], own: ['does not load: extensions/broken.feature'] };
 
-    expect(resultOf(planned, recordOf([planned]), verdict)).toMatchObject({ success: false });
+    expect(
+      resultOf(planned, recordOf([planned]), ['claimed @stale, and no canonical scenario of it ran']),
+    ).toMatchObject({ success: false });
   });
 
   it('refuses to report where the scenarios and the pickles cannot be paired', () => {

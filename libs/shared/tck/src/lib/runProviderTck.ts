@@ -584,9 +584,12 @@ export function runProviderTck(options: TckOptions): void {
     const partial = unexecutedScenarios(canonical, new Set([...record.executed, ...hooked])).length > 0;
     if (reportDir && ran && !partial && backendStart.failure === undefined) {
       const results = conformanceResults({
-        features: features.map(({ uri, source }, position) => ({ uri, source, scenarios: plans[position] })),
+        // A report is about conformance, so the canonical features are all it carries.
+        features: features.flatMap(({ uri, source, canonical: isCanonical }, position) =>
+          isCanonical ? [{ uri, source, scenarios: plans[position] }] : [],
+        ),
         record,
-        verdict,
+        problems: verdict.conformance,
         hookFailures,
         startedAt,
       });
@@ -599,9 +602,7 @@ export function runProviderTck(options: TckOptions): void {
           providerName: state.providerName,
           claimed: declared,
           knownDeviations: knownDeviations.filter((deviation) => !outdated.includes(deviation)),
-          verdict,
-          // Whether or not they load, or hold anything: steps alone test nothing.
-          hasOwnTests: asList(options.extensionFeatures).length > 0,
+          problems: verdict.conformance,
         }),
         results.ndjson,
       );

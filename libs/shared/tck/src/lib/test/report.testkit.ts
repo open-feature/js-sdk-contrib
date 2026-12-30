@@ -8,13 +8,13 @@ const read = (path: string): { properties: Record<string, unknown> } => JSON.par
 
 /**
  * The specification's schema of a conformance report: the one the spec submodule pins where it has
- * one that knows the two results, and until then the copy under `fixtures/report/`, taken from
- * open-feature/spec at 9cf0ebe0 (open-feature/spec#425).
+ * one that has the conformance field, and until then the copy under `fixtures/report/`, taken from
+ * open-feature/spec at 9e9658cb (open-feature/spec#425).
  */
 function reportSchema(): object {
   const file = 'conformance-report.schema.json';
   const pinned = join(project, 'spec', 'specification', 'assets', 'provider-tck', 'report', file);
-  return existsSync(pinned) && read(pinned).properties['verdict']
+  return existsSync(pinned) && read(pinned).properties['conformance']
     ? read(pinned)
     : read(join(project, 'fixtures', 'report', file));
 }

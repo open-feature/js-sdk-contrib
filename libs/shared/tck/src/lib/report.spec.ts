@@ -30,8 +30,7 @@ const envelope = (over: Partial<Parameters<typeof conformanceReport>[0]> = {}) =
     providerName: 'observed-provider',
     claimed: new Set<Capability>(),
     knownDeviations: [],
-    verdict: { conformance: [], own: [] },
-    hasOwnTests: false,
+    problems: [],
     ...over,
   });
 
@@ -44,16 +43,9 @@ describe('the conformance envelope', () => {
     expect(declaration).toEqual({ declared: [Capability.Events, Capability.Object] });
   });
 
-  it('carries the two results of the run', () => {
-    const failed = ['failed: gherkin/f.feature: a'];
-
-    expect(envelope().verdict).toEqual({ conformance: 'passed' });
-    expect(envelope({ verdict: { conformance: failed, own: [] } }).verdict).toEqual({ conformance: 'failed' });
-    expect(envelope({ hasOwnTests: true }).verdict).toEqual({ conformance: 'passed', ownTests: 'passed' });
-    expect(envelope({ hasOwnTests: true, verdict: { conformance: [], own: failed } }).verdict).toEqual({
-      conformance: 'passed',
-      ownTests: 'failed',
-    });
+  it('says whether the provider conformed', () => {
+    expect(envelope().conformance).toBe('passed');
+    expect(envelope({ problems: ['failed: gherkin/f.feature: a'] }).conformance).toBe('failed');
   });
 
   it('names the provider as the provider names itself and the suite as the configuration', () => {
@@ -123,9 +115,8 @@ describe('the schema of a report', () => {
   it.each([
     ['the least a run says', {}],
     ['claims', { claimed: new Set([Capability.Events, Capability.ConfigurationChange]) }],
-    ['own tests', { hasOwnTests: true, verdict: { conformance: [], own: failed } }],
     ['a deviation about a capability', { knownDeviations: [unclaimed] }],
-    ['a deviation about a failing scenario', { knownDeviations: [basic], verdict: { conformance: failed, own: [] } }],
+    ['a deviation about a failing scenario', { knownDeviations: [basic], problems: failed }],
     ['no provider name', { providerName: undefined }],
   ])('is met with %s', (_what, over) => {
     expect(schemaProblems(written(over))).toEqual([]);
@@ -133,10 +124,10 @@ describe('the schema of a report', () => {
 
   it('is what tells a wrong report apart', () => {
     // So that the passes above are not those of a validator that accepts anything.
-    const { verdict, ...without } = written();
+    const { conformance, ...without } = written();
 
-    expect(verdict).toBeDefined();
-    expect(schemaProblems(without)).toEqual([expect.stringContaining("required property 'verdict'")]);
+    expect(conformance).toBeDefined();
+    expect(schemaProblems(without)).toEqual([expect.stringContaining("required property 'conformance'")]);
     // An entry naming a scenario stands only where the scenario failed.
     expect(schemaProblems(written({ knownDeviations: [basic] }))).not.toEqual([]);
   });

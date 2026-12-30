@@ -45,7 +45,7 @@ export type ReportedResult = 'passed' | 'failed';
 /**
  * One run of the suite against one provider in one configuration.
  *
- * This is an **envelope**: it says what was tested, what the provider claims, whether the run passed,
+ * This is an **envelope**: it says what was tested, what the provider claims, whether it conformed,
  * and where the results are. It does not contain the results. Per-scenario outcomes, tags, Scenario
  * Outline row identity and the executed feature source are all already specified by Cucumber
  * Messages, so they are carried in a Messages stream that {@link results} points at, and this
@@ -90,14 +90,11 @@ export interface ConformanceReport {
     declared: string[];
   };
   /**
-   * The two results of the run, as the test command decided them under Appendix F's "When a run
-   * passes". `ownTests` is there where the adoption configures extension feature files, even if none
-   * loads or none is found, and left out where it configures none, steps alone testing nothing.
+   * The conformance result of the run, under Appendix F's "When a run passes". Only the canonical
+   * scenarios count. The adopter's own tests are no part of a report, so the test command can fail
+   * because of them while this says `passed`.
    */
-  verdict: {
-    conformance: ReportedResult;
-    ownTests?: ReportedResult;
-  };
+  conformance: ReportedResult;
   results: {
     format: typeof RESULTS_FORMAT;
     /**
@@ -131,12 +128,9 @@ export function conformanceReport(run: {
   claimed: ReadonlySet<Capability>;
   /** The deviations to report, without the outdated ones. */
   knownDeviations: readonly KnownDeviation[];
-  verdict: Verdict;
-  /** Whether the adoption configures extension feature files. */
-  hasOwnTests: boolean;
+  /** What the verdict holds against conformance. */
+  problems: Verdict['conformance'];
 }): Omit<ConformanceReport, 'results'> {
-  const result = (problems: readonly string[]): ReportedResult => (problems.length ? 'failed' : 'passed');
-
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
     provider: {
@@ -164,10 +158,7 @@ export function conformanceReport(run: {
       backendType: resolveBackendType(run.control),
     },
     declaration: { declared: capabilityLists(run.claimed).claimed },
-    verdict: {
-      conformance: result(run.verdict.conformance),
-      ...(run.hasOwnTests ? { ownTests: result(run.verdict.own) } : {}),
-    },
+    conformance: run.problems.length ? 'failed' : 'passed',
     // Field by field, the schema admitting no others.
     ...(run.knownDeviations.length
       ? {
@@ -182,9 +173,9 @@ export function conformanceReport(run: {
   };
 }
 
-/** One feature file of the suite, and what the harness planned from it. */
+/** One canonical feature file, and what the harness planned from it. */
 export interface ReportedFeature {
-  /** `gherkin/errors.feature` or `extensions/vendor.feature`. */
+  /** `gherkin/errors.feature`. */
   uri: string;
   /** The text of the file. */
   source: string;
@@ -223,46 +214,38 @@ export function pairPickles(
   });
 }
 
-/** The outcome of one planned scenario, from what the run recorded. */
+/** The outcome of one canonical scenario, from what the run recorded. */
 function outcome(scenario: PlannedScenario, record: RunRecord, hookFailures: readonly HookFailure[]): Outcome {
   const times = record.times?.get(scenario);
   const failed = (message: string): Outcome => ({ status: TestStepResultStatus.FAILED, ...times, message });
-  const skipped = (message: string): Outcome => ({ status: TestStepResultStatus.SKIPPED, message });
 
   if (record.failures.has(scenario)) {
     const error = record.failures.get(scenario);
     return failed(error instanceof Error ? error.message : String(error));
   }
-  // Before the gate, as the runner has it: a scenario that cannot be bound fails, claimed or not.
-  if (scenario.broken) {
-    return failed(`cannot be bound: ${scenario.broken}`);
-  }
-  if (scenario.missing.length || scenario.deselectedBecause) {
-    return skipped(skipReason(scenario));
+  if (scenario.missing.length) {
+    return { status: TestStepResultStatus.SKIPPED, message: skipReason(scenario) };
   }
   // The hooks are part of a scenario: one that failed around it failed it, whatever its body did.
   const hook = hookFailures.find((failure) => failure.scenario === scenario);
   if (hook) {
     return failed(`a hook failed: ${String(hook.error)}`);
   }
-  if (record.completed.has(scenario)) {
-    return { status: TestStepResultStatus.PASSED, ...times };
-  }
-  if (record.executed.has(scenario)) {
-    return failed('its body did not complete');
-  }
-  // Only an adopter's own scenario gets here, a canonical one leaving the run without a report.
-  return skipped('did not run: left out by a filter');
+  // A run in which one did not start has no report, so what did not complete did start.
+  return record.completed.has(scenario)
+    ? { status: TestStepResultStatus.PASSED, ...times }
+    : failed('its body did not complete');
 }
 
 /**
- * The results of a run as a Cucumber Messages stream: every planned scenario exactly once, whatever
+ * The results of a run as a Cucumber Messages stream: every canonical scenario exactly once, whatever
  * became of it, which is what makes a skip checkable against a pass.
  */
 export function conformanceResults(run: {
   features: readonly ReportedFeature[];
   record: RunRecord;
-  verdict: Verdict;
+  /** What the verdict holds against conformance. */
+  problems: Verdict['conformance'];
   hookFailures?: readonly HookFailure[];
   startedAt?: number;
 }): { ndjson: string; statusCounts: Record<string, number> } {
@@ -277,12 +260,14 @@ export function conformanceResults(run: {
     }
   }
 
-  const success = !run.verdict.conformance.length && !run.verdict.own.length;
   // A hook of the suite's own teardown has no scenario to be held against.
   const unplaced = hookFailures.filter(({ scenario }) => !scenario);
   const message = unplaced.map(({ error }) => `a hook failed: ${String(error)}`).join('; ');
 
-  return { ndjson: messages.ndjson({ success, message }), statusCounts: messages.statusCounts };
+  return {
+    ndjson: messages.ndjson({ success: !run.problems.length, message }),
+    statusCounts: messages.statusCounts,
+  };
 }
 
 /** Where a run's two files are. */

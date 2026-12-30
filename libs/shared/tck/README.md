@@ -315,6 +315,9 @@ $ jq -r 'select(.testStepFinished).testStepFinished.testStepResult.status' repor
      15 SKIPPED
 ```
 
+**A report is about conformance.** It says nothing of your own tests: they show their result in the
+run's output and fail the command, so a report can say `passed` for a run whose command failed.
+
 **Which runs get one.** A report is written after the suite's verdict, for a run that passed and for
 one with a failed scenario. A run in which a canonical scenario should have run and did not — `jest
 -t`, a backend that did not start — writes none, and neither does a run with no result. Each suite
@@ -324,13 +327,12 @@ is the last run's or nothing.
 **The results are [Cucumber Messages][messages], not a format this project defines** — per-scenario
 outcomes, tags, Scenario Outline row identity and the executed feature source are all specified
 there already. The envelope carries only what Messages has no opinion about: what was tested, what
-the provider claims, and whether the run passed. The stream is written first and the envelope second,
+the provider claims, and whether it conformed. The stream is written first and the envelope second,
 carrying a `sha256` digest of it, so an envelope never names results that have moved on.
 
-**Every scenario appears exactly once**, whatever its outcome, including every scenario the
+**Every canonical scenario appears exactly once**, whatever its outcome, including every one the
 capability gate skipped — which is what makes Appendix F's rule checkable by a consumer rather than
-dependent on the runner's summary. A scenario of yours that a filter left out is `SKIPPED`; an
-extension file that does not load leaves no scenario behind, and shows in the verdict alone.
+dependent on the runner's summary.
 A scenario whose preparation or teardown failed, or did not finish, is `FAILED` even where its body
 passed or never started; a failure of the suite's own teardown is in the stream's `testRunFinished`.
 
@@ -358,17 +360,14 @@ Only the first says anything about the provider, which is also why the envelope 
 `notApplicable` member: a capability that cannot hold in the _language_ is recorded once in
 [Appendix F][appendix-f] rather than in every report.
 
-A canonical scenario is identified in the stream by its path relative to the spec's asset directory
-— `gherkin/errors.feature`, not a path relative to any repository root — and an extension scenario
-under the reserved `extensions/` prefix. That partition is what a report consumer reads to tell the
-two apart, and it is why extension scenarios do not count towards conformance.
+A scenario is identified in the stream by its path relative to the spec's asset directory —
+`gherkin/errors.feature`, not a path relative to any repository root.
 
 In the envelope: `provider.name` is what the provider reports through its own metadata, while the
 suite `name` is the _configuration_ tested, so one provider with two materially different modes
 produces two reports that are not interchangeable. `declaration` is what the provider claims, and an
-input to reading the results rather than a summary of them. `verdict` is the two results the run ended
-with: `conformance`, and `ownTests` where the suite configures extension feature files, even if none
-loads or none is found. Step definitions alone test nothing and add no `ownTests`. `knownDeviations` carries what the adoption declared, field for field, without the
+input to reading the results rather than a summary of them. `conformance` is `passed` or `failed`.
+`knownDeviations` carries what the adoption declared, field for field, without the
 entries whose scenario passed, and is **absent when there is none, never emitted as `[]`**: stating
 none asserts that deviations were considered and none found, which no suite can know on the adopter's
 behalf. `tck.specRevision` comes from [`src/lib/revision.ts`](./src/lib/revision.ts), generated from

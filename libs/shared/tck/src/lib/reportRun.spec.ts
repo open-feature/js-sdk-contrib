@@ -53,7 +53,7 @@ describe('the report of a run', () => {
     const { status, written, stream, tests } = run('second', 'second');
 
     expect(status).toBe(0);
-    expect(written?.verdict).toEqual({ conformance: 'passed' });
+    expect(written?.conformance).toBe('passed');
     expect(written?.declaration).toEqual({ declared: [] });
     expect(statuses(stream, 'PASSED')).toBe(tests.filter((test) => test.status === 'passed').length);
     expect(statuses(stream, 'SKIPPED')).toBe(tests.filter((test) => test.status === 'pending').length);
@@ -63,7 +63,7 @@ describe('the report of a run', () => {
     const { status, written, stream } = run('retried', 'retried', { TCK_FAULT: 'scenario' });
 
     expect(status).toBe(1);
-    expect(written?.verdict).toEqual({ conformance: 'failed' });
+    expect(written?.conformance).toBe('failed');
     expect(statuses(stream, 'FAILED')).toBe(1);
     expect(stream?.find((envelope) => envelope.testRunFinished)?.testRunFinished?.success).toBe(false);
   }, 60_000);
@@ -78,30 +78,23 @@ describe('the report of a run', () => {
       const failed = (stream ?? []).filter((envelope) => envelope.testStepFinished?.testStepResult.status === 'FAILED');
 
       expect(status).toBe(1);
-      expect(written?.verdict).toEqual({ conformance: 'failed' });
+      expect(written?.conformance).toBe('failed');
       expect(failed.map((envelope) => envelope.testStepFinished?.testStepResult.message)).toEqual([message]);
     },
     60_000,
   );
 
-  it.each([
-    ['an extension does not load', 'unloadable'],
-    ['the named file is not there', 'absent'],
-  ])(
-    'says that own tests failed where %s',
-    (_what, own) => {
-      const { written } = run('ownTests', 'own-tests', { TCK_OWN: own });
+  it('says nothing of the own tests, which fail the command all the same', () => {
+    const { status, output, written, stream } = run('ownTests', 'own-tests', { TCK_OWN: 'failing' });
 
-      expect(written?.verdict).toEqual({ conformance: 'passed', ownTests: 'failed' });
-    },
-    60_000,
-  );
-
-  it('says nothing of own tests where step definitions are all there is', () => {
-    const { status, written } = run('ownTests', 'own-tests', { TCK_OWN: 'steps' });
-
-    expect(status).toBe(0);
-    expect(written?.verdict).toEqual({ conformance: 'passed' });
+    expect(status).toBe(1);
+    expect(output).toContain('conformance PASSED, own tests FAILED');
+    expect(written?.conformance).toBe('passed');
+    expect(written).not.toHaveProperty('verdict');
+    const uris = (stream ?? []).flatMap((envelope) => (envelope.source ? [envelope.source.uri] : []));
+    expect(uris).not.toContain('extensions/failing.feature');
+    expect(statuses(stream, 'FAILED')).toBe(0);
+    expect(stream?.find((envelope) => envelope.testRunFinished)?.testRunFinished?.success).toBe(true);
   }, 60_000);
 
   it('carries a known deviation whose scenario fails, and leaves an outdated one out', () => {
@@ -110,11 +103,11 @@ describe('the report of a run', () => {
 
     const outdated = claims({});
     expect(outdated.output).toContain('WARNING: remove the known deviation');
-    expect(outdated.written?.verdict).toEqual({ conformance: 'passed' });
+    expect(outdated.written?.conformance).toBe('passed');
     expect(outdated.written).not.toHaveProperty('knownDeviations');
 
     const standing = claims({ TCK_FAULT: 'unknown' });
-    expect(standing.written?.verdict).toEqual({ conformance: 'failed' });
+    expect(standing.written?.conformance).toBe('failed');
     expect(standing.written?.knownDeviations).toEqual([{ scenario, summary: 'the fixture says so' }]);
   }, 60_000);
 
