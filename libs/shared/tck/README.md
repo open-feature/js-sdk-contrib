@@ -428,13 +428,12 @@ appendix does not:
   above asks the same question as a fact about what was recorded. What would bring `/restart` back
   is a `@caching` scenario asserting what a stale provider serves _during_ an outage, which needs
   its preservation of flag state.
-- **Neither adoption suite compiles in the default build**, which Appendix F asks for — two of two,
-  by one mechanism each. `nx package` typechecks against the provider's `tsconfig.lib.json`; OFREP's
-  adoption is a single `*.spec.ts` and falls out under `src/**/*.spec.ts`, while flagd's is named by
-  `./src/tck` in that file's `exclude`. `nx test` ignores `/src/tck/` in both and ESLint here is not
-  type-aware, so `npx nx tck providers-<name>` is the only thing that compiles its own suite.
+- **Neither adoption suite compiles in the default build**, which Appendix F asks for. `nx package`
+  typechecks against the provider's `tsconfig.lib.json`, and both providers name `./src/tck` in that
+  file's `exclude`. `nx test` ignores `/src/tck/` in both and ESLint here is not type-aware, so
+  `npx nx tck providers-<name>` is the only thing that compiles its own suite.
 
-  flagd's exclusion is explicit because moving the adoption out of `src/e2e/` made it necessary, and
+  The exclusion is explicit because moving flagd's adoption out of `src/e2e/` made it necessary, and
   that is worth recording because it is the shape of the gap rather than an accident of it. The
   wholesale `./src/e2e` exclusion stopped covering the suite, `suite.ts` fell _into_ the library
   build, and the build failed with thirteen errors — none in the adoption's own code. A library
