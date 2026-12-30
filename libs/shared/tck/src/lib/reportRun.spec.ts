@@ -69,6 +69,23 @@ describe('the report of a run', () => {
   }, 60_000);
 
   it.each([
+    ['an error thrown from', 'uncaught', 'thrown by the provider’s background work'],
+    ['a promise rejected in', 'unhandled', 'rejected in the provider’s background work'],
+  ])(
+    'does not say passed of a scenario that %s the background failed',
+    (_what, fault, error) => {
+      const { status, output, written, stream } = run('retried', 'retried', { TCK_FAULT: fault });
+      const failed = (stream ?? []).filter((envelope) => envelope.testStepFinished?.testStepResult.status === 'FAILED');
+
+      expect(status).toBe(1);
+      expect(output).toContain('tck [retried]: conformance FAILED');
+      expect(written?.conformance).toBe('failed');
+      expect(failed.map((envelope) => envelope.testStepFinished?.testStepResult.message)).toEqual([error]);
+    },
+    60_000,
+  );
+
+  it.each([
     ['the preparation of the backend fails', 'hook', 'a hook failed: Error: the backend did not reset'],
     ['the teardown does not finish', 'teardown', 'a hook failed: Error: it did not finish in time'],
   ])(

@@ -9,7 +9,8 @@ import { runProviderTck } from '../../src/lib/runProviderTck';
  * - `scenario` answers a boolean evaluation wrongly, `hang` never answers it, and `uncaught` throws
  *   from the provider's background while it answers;
  * - `hook` fails the preparation of the backend, `before` and `after` a hook of the adopter's own;
- * - `teardown` gives the first scenario's provider an `onClose` that never returns.
+ * - `teardown` gives the first scenario's provider an `onClose` that never returns;
+ * - `unhandled` leaves a promise rejected in the provider's background while it answers.
  */
 jest.retryTimes(2);
 
@@ -57,6 +58,10 @@ runProviderTck({
         setTimeout(() => {
           throw new Error('thrown by the provider’s background work');
         }, 0);
+        await new Promise((done) => setTimeout(done, 30));
+      }
+      if (once('unhandled')) {
+        void Promise.reject(new Error('rejected in the provider’s background work'));
         await new Promise((done) => setTimeout(done, 30));
       }
       const details = await resolve(...args);

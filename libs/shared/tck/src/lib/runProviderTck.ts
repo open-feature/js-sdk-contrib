@@ -19,6 +19,7 @@ import {
 } from './claims';
 import { CANONICAL_PREFIX, featureFiles, featureUri, resolveExtensionFeatures } from './extensions';
 import { droppedTags } from './featureChecks';
+import { errorsJestHolds } from './jestErrors';
 import type { TckOptions } from './options';
 import { eventTimeout, readyTimeout, resolveCapabilities } from './options';
 import {
@@ -489,7 +490,15 @@ export function runProviderTck(options: TckOptions): void {
         if (current && !completed.has(current) && !failures.has(current)) {
           failures.set(current, 'its body did not complete');
         }
-        await endScenario(state);
+        try {
+          await endScenario(state);
+        } finally {
+          // Jest can have failed a canonical scenario for something its body never saw.
+          const [error] = errorsJestHolds();
+          if (!record.own && current && error !== undefined && !failures.has(current)) {
+            failures.set(current, error);
+          }
+        }
       }),
     );
 

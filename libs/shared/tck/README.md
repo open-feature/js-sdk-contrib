@@ -258,9 +258,10 @@ So call `runProviderTck` at the top level of the file and unconditionally, and h
 Jest's results (`--json`): every suite file is in them, at least one TCK scenario ran in each, and no
 TCK scenario is pending without the library's `— SKIPPED:` reason.
 
-Nor does the library see everything that fails a test. **A Jest hook of your own that fails, or an
-error thrown from your provider's background**, fails the test in Jest while the suite's own summary
-may still say `PASSED`. Jest's exit code and results decide.
+Nor does the library see everything that fails a run. An error thrown from your provider's background
+during a canonical scenario does fail that scenario. **A Jest hook of your own that fails, a stack
+that cannot be taken down, or a background error outside a canonical scenario** fails Jest's run while
+the suite's own summary, and a report, may still say passed. Jest's exit code and results decide.
 
 **Some failures leave no result at all.** Where a run-integrity check fails or cannot be performed,
 assets that are not those of the recorded revision, a tag the library does not know on a canonical
