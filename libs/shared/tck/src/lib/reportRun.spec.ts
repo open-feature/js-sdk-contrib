@@ -84,10 +84,24 @@ describe('the report of a run', () => {
     60_000,
   );
 
-  it('says that own tests failed where an extension does not load', () => {
-    const { written } = run('ownTests', 'own-tests', { TCK_OWN: 'unloadable' });
+  it.each([
+    ['an extension does not load', 'unloadable'],
+    ['the named file is not there', 'absent'],
+  ])(
+    'says that own tests failed where %s',
+    (_what, own) => {
+      const { written } = run('ownTests', 'own-tests', { TCK_OWN: own });
 
-    expect(written?.verdict).toEqual({ conformance: 'passed', ownTests: 'failed' });
+      expect(written?.verdict).toEqual({ conformance: 'passed', ownTests: 'failed' });
+    },
+    60_000,
+  );
+
+  it('says nothing of own tests where step definitions are all there is', () => {
+    const { status, written } = run('ownTests', 'own-tests', { TCK_OWN: 'steps' });
+
+    expect(status).toBe(0);
+    expect(written?.verdict).toEqual({ conformance: 'passed' });
   }, 60_000);
 
   it('carries a known deviation whose scenario fails, and leaves an outdated one out', () => {

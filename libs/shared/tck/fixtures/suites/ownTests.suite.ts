@@ -7,7 +7,7 @@ import { runProviderTck } from '../../src/lib/runProviderTck';
  * A suite with one extension, named by `TCK_OWN`, beside canonical scenarios that pass.
  * `TCK_EXCLUDE` deselects a tag of its scenarios; `TCK_HOOK` fails the preparation of the backend
  * before each of them. `TCK_OWN=unregistrable` configures step definitions that throw as they are
- * registered, and `unregistrable-alone` configures no feature file beside them.
+ * registered. `steps` and `unregistrable-alone` configure the step definitions and no feature file.
  */
 const control = new InProcessControl();
 const exclude = process.env['TCK_EXCLUDE'];
@@ -40,7 +40,7 @@ runProviderTck({
   control,
   newProvider: () => control.newProvider(),
   extensionFeatures:
-    own === 'unregistrable-alone'
+    own === 'steps' || own === 'unregistrable-alone'
       ? undefined
       : join(__dirname, 'own', `${own === 'unregistrable' ? 'passing' : own}.feature`),
   extensionSteps: steps,

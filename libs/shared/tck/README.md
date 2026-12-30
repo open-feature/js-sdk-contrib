@@ -367,8 +367,8 @@ In the envelope: `provider.name` is what the provider reports through its own me
 suite `name` is the _configuration_ tested, so one provider with two materially different modes
 produces two reports that are not interchangeable. `declaration` is what the provider claims, and an
 input to reading the results rather than a summary of them. `verdict` is the two results the run ended
-with: `conformance`, and `ownTests` wherever the suite configures extension features or step
-definitions. `knownDeviations` carries what the adoption declared, field for field, without the
+with: `conformance`, and `ownTests` where the suite configures extension feature files, even if none
+loads or none is found. Step definitions alone test nothing and add no `ownTests`. `knownDeviations` carries what the adoption declared, field for field, without the
 entries whose scenario passed, and is **absent when there is none, never emitted as `[]`**: stating
 none asserts that deviations were considered and none found, which no suite can know on the adopter's
 behalf. `tck.specRevision` comes from [`src/lib/revision.ts`](./src/lib/revision.ts), generated from

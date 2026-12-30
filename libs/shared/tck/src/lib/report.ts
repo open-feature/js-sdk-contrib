@@ -91,8 +91,8 @@ export interface ConformanceReport {
   };
   /**
    * The two results of the run, as the test command decided them under Appendix F's "When a run
-   * passes". `ownTests` is there whenever the adoption configures an extension feature or step
-   * definitions, even if none of them loads.
+   * passes". `ownTests` is there where the adoption configures extension feature files, even if none
+   * loads or none is found, and left out where it configures none, steps alone testing nothing.
    */
   verdict: {
     conformance: ReportedResult;
@@ -132,7 +132,7 @@ export function conformanceReport(run: {
   /** The deviations to report, without the outdated ones. */
   knownDeviations: readonly KnownDeviation[];
   verdict: Verdict;
-  /** Whether the adoption configures any extension feature or step definition. */
+  /** Whether the adoption configures extension feature files. */
   hasOwnTests: boolean;
 }): Omit<ConformanceReport, 'results'> {
   const result = (problems: readonly string[]): ReportedResult => (problems.length ? 'failed' : 'passed');

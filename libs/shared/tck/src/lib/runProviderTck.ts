@@ -600,7 +600,8 @@ export function runProviderTck(options: TckOptions): void {
           claimed: declared,
           knownDeviations: knownDeviations.filter((deviation) => !outdated.includes(deviation)),
           verdict,
-          hasOwnTests: asList(options.extensionFeatures).length + asList(options.extensionSteps).length > 0,
+          // Whether or not they load, or hold anything: steps alone test nothing.
+          hasOwnTests: asList(options.extensionFeatures).length > 0,
         }),
         results.ndjson,
       );
