@@ -24,13 +24,13 @@ runFlagdTck({
    * - Variants, Targeting, StandardReasons, StringTyping, FullyTypedValues and LargeIntegers all
    *   land on the same results as RPC.
    *
-   * Withheld as in RPC: Reinitialization (`disconnect` closes the sync client and nothing constructs
+   * Not claimed, as in RPC: Reinitialization (`disconnect` closes the sync client and nothing constructs
    * a new one). No deviation recorded.
    *
    * One in-process detail worth recording: the file/offline fetcher
    * (src/lib/service/in-process/file/file-fetch.ts) never calls `disconnectCallback`, so it emits
    * neither PROVIDER_STALE nor a reconnect PROVIDER_READY. That mode is not under test here; a suite
-   * covering `offlineFlagSourcePath` would have to leave Stale undeclared.
+   * covering `offlineFlagSourcePath` could not claim Stale.
    */
   capabilities: [
     Capability.Events,

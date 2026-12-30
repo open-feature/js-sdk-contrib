@@ -8,8 +8,7 @@ import { FlagdProvider } from '../lib/flagd-provider';
  * The shared body of the two flagd conformance suites, one per resolver: RPC evaluates remotely over
  * gRPC, in-process syncs the ruleset and evaluates locally, and they are separately conformant.
  *
- * They must stay separate *files*: jest-cucumber accumulates step definitions in module state, so
- * two suites in one file register the vocabulary twice and every step reports as ambiguous.
+ * They must stay separate *files*: a file has one suite, and a second call in it is refused.
  */
 export interface FlagdTckSuite {
   /** Identifies the suite in test output and scopes its OpenFeature domain. */
@@ -18,7 +17,7 @@ export interface FlagdTckSuite {
   /** Which resolver is under test. Also selects the container port the provider connects to. */
   resolverType: ResolverType;
 
-  /** What the resolver supports, and what it does not. */
+  /** What the resolver claims to support. Nothing is claimed by default. */
   capabilities: readonly Capability[];
 
   /** How long the provider may take to reach READY. */

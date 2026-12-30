@@ -11,7 +11,7 @@ runFlagdTck({
   resolverType: 'rpc',
 
   /*
-   * Why this resolver declares or withholds each capability, on evidence from running the suite.
+   * Why this resolver claims each capability or does not, on evidence from running the suite.
    *
    * - Lifecycle and UnavailableInit: `connect` awaits `waitForReady` on the gRPC channel and
    *   `initialize` resolves only once the stream is up, so READY against a healthy backend and
@@ -39,7 +39,7 @@ runFlagdTck({
    * - LargeIntegers: the resolver asks for every number with `ResolveFloat`, and a double carries
    *   2^53 - 1 exactly.
    *
-   * Withheld:
+   * Not claimed:
    *
    * - Reinitialization: `onClose` delegates to `disconnect`, which closes the gRPC client, and
    *   `connect` never constructs a new one — the provider releases its channel for good and declines
