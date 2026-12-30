@@ -86,7 +86,8 @@ function isInside(parent: string, child: string): boolean {
  *   - one file may not be named twice, which would run it twice.
  */
 export function resolveExtensionFeatures(paths: readonly string[], canonicalDir: string): ExtensionFeatureFile[] {
-  const canonicalRoot = resolve(canonicalDir);
+  // Real paths on both sides, so that no symlink, to a file or to a directory, leads back in unseen.
+  const canonicalRoot = realpathSync(canonicalDir);
   const claimed = new Map<string, string>();
   const taken = new Set<string>();
   const resolved: ExtensionFeatureFile[] = [];
@@ -119,7 +120,9 @@ export function resolveExtensionFeatures(paths: readonly string[], canonicalDir:
     }
 
     for (const file of files) {
-      if (isInside(canonicalRoot, file)) {
+      const real = realpathSync(file);
+
+      if (isInside(canonicalRoot, real)) {
         throw new Error(
           `tck: extensionFeatures names ${file}, which is inside the canonical asset directory ` +
             `${canonicalRoot}. The canonical features are always loaded; naming them again would run ` +
@@ -128,7 +131,6 @@ export function resolveExtensionFeatures(paths: readonly string[], canonicalDir:
       }
 
       const uri = featureUri(EXTENSION_PREFIX, directory ? path : dirname(path), file);
-      const real = realpathSync(file);
 
       if (taken.has(real)) {
         throw new Error(`tck: the extension feature ${file} is named twice, which would run it twice.`);

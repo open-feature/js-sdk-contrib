@@ -96,6 +96,30 @@ describe('resolving extension features', () => {
     );
   });
 
+  it('refuses a symlink that leads into the canonical asset directory', () => {
+    const [canonical] = [...canonicalNames].sort();
+    const dir = join(workspace, 'extension-features');
+    mkdirSync(dir, { recursive: true });
+    try {
+      symlinkSync(join(canonicalDir, `${canonical}.feature`), join(dir, 'vendor.feature'), 'file');
+      symlinkSync(canonicalDir, join(workspace, 'linked'), 'dir');
+    } catch (error) {
+      // Windows refuses to create a symlink without Developer Mode or elevation.
+      if ((error as NodeJS.ErrnoException).code === 'EPERM') {
+        return;
+      }
+      throw error;
+    }
+
+    for (const path of [dir, join(workspace, 'linked')]) {
+      expect(() => resolveExtensionFeatures([path], canonicalDir)).toThrow('inside the canonical asset directory');
+    }
+    // And where the canonical directory is the one reached through a link.
+    expect(() => resolveExtensionFeatures([dir], join(workspace, 'linked'))).toThrow(
+      'inside the canonical asset directory',
+    );
+  });
+
   it('refuses two files that would have the same path under extensions/', () => {
     const first = write(join(workspace, 'extension-features'), 'vendor.feature');
     write(join(workspace, 'more-features'), 'vendor.feature');
