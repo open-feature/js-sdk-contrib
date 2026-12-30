@@ -149,10 +149,11 @@ export function inexpressibleReason(capability: Capability): string | undefined 
 /**
  * Every capability the TCK recognises as a tag, reserved and inexpressible ones included.
  *
- * The vocabulary, not the set an adopter may declare — for that see {@link DECLARABLE_CAPABILITIES}.
- * Both kinds of undeclarable tag belong here because a tag still has to be recognised to be
- * refused, and an inexpressible one has to be recognised to be *gated*: its scenarios exist and must
- * be skipped with their reason.
+ * The vocabulary, not what a provider may claim. Both kinds of unclaimable tag belong here because a
+ * tag still has to be recognised to be refused, and an inexpressible one has to be recognised to be
+ * *gated*: its scenarios exist and must be skipped with their reason.
+ *
+ * Not part of the published API, as no list of every capability is: a claim is written out.
  */
 export const ALL_CAPABILITIES: readonly Capability[] = Object.freeze(Object.values(Capability));
 
