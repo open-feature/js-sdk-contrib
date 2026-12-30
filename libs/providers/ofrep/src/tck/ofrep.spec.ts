@@ -5,11 +5,10 @@ import { OFREPProvider } from '../lib/ofrep-provider';
 /**
  * The OpenFeature Provider Conformance Suite, run against the OFREP provider.
  *
- * One suite per file: jest-cucumber accumulates step definitions in module state, so a second call
- * here would register the vocabulary twice and every step would report as ambiguous.
+ * One suite per file: a second call here would be refused.
  *
- * `npx nx tck providers-ofrep`, with a Docker daemon, and never in CI. This provider's README has
- * the rest, including why `ofrep-web` is not adopted alongside it.
+ * `npx nx tck providers-ofrep`, with a Docker daemon; CI runs it as the `ofrep / tck` job. This
+ * provider's README has the rest, including that `ofrep-web` is not adopted alongside it.
  */
 
 /** The container-internal port flagd serves OFREP on. */
@@ -40,9 +39,9 @@ runContainerizedProviderTck({
     }),
 
   /*
-   * Why this provider declares or withholds each capability, on evidence from running the suite.
+   * Why this provider claims each capability or does not, on evidence from running the suite.
    *
-   * Eight capabilities, the smallest declaration in this repository, and that is the finding:
+   * Eight capabilities claimed, the fewest of any adoption in this repository, and that is the finding:
    * `OFREPProvider` is stateless. Its whole surface is a constructor, `onClose`, and four
    * `resolve*Evaluation` methods that each POST to `/ofrep/v1/evaluate/flags/{key}`. No
    * `initialize`, no `events` emitter, no `status`, no cached configuration — a legitimate design
@@ -80,7 +79,7 @@ runContainerizedProviderTck({
    * configured value, reported vendor-specific reasons, or serialised every value to a string would
    * fail those rows through no fault of the provider.
    *
-   * Withheld:
+   * Not claimed:
    *
    * - Events, because the provider has no `events` property, so the only lifecycle event an
    *   application sees is the PROVIDER_READY the SDK synthesises on registration. Lifecycle goes
@@ -89,8 +88,8 @@ runContainerizedProviderTck({
    *   there is no connection to lose and no configuration to observe changing.
    * - UnavailableInit, because there is no `initialize` to fail — a provider pointed at a closed
    *   port still registers and settles into READY. (The constructor rejects a malformed URL, but
-   *   that never touches the network.) `newUnavailableProvider` is therefore left unset, which
-   *   runProviderTck requires to be consistent with the capability.
+   *   that never touches the network.) With no claim that needs it, `newUnavailableProvider` is left
+   *   unset.
    */
   capabilities: [
     Capability.Object,
