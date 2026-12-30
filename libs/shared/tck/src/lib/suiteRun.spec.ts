@@ -137,3 +137,18 @@ describe('a suite whose own tests are broken', () => {
     60_000,
   );
 });
+
+describe('a result that no test of the run shows', () => {
+  it('fails the run all the same, as where a filter drops the test of a file that does not load', () => {
+    const { status, output, tests } = runJest(
+      ['fixtures/suites/ownTests.suite.ts'],
+      ['--testNamePattern', '^(?!.*does not load)'],
+      { TCK_OWN: 'unloadable' },
+    );
+
+    expect(tests.filter((test) => test.status === 'failed')).toEqual([]);
+    expect(output).toContain('own tests FAILED');
+    expect(output).toContain('tck [own-tests]: own tests failed');
+    expect(status).toBe(1);
+  }, 60_000);
+});

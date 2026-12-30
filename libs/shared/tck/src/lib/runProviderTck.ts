@@ -471,21 +471,33 @@ export function runProviderTck(options: TckOptions): void {
       }),
     );
 
-    // A failed scenario fails its own test. What no test shows has to fail the run here.
+    // A failed scenario fails its own test, but not everything a result holds against the run has a
+    // test that shows it: a scenario left out, a hook, the test of a broken file that a filter drops.
+    // So the run fails wherever either result does.
+    const failed = [
+      ...(verdict.conformance.length ? ['conformance'] : []),
+      ...(verdict.own.length ? ['own tests'] : []),
+    ];
+    if (!failed.length && !hookFailures.length) {
+      return;
+    }
+
+    const why: string[] = [];
     const unexecuted = unexecutedScenarios(canonical, record.executed);
     if (unexecuted.length) {
       const expected = canonical.filter((scenario) => !scenario.missing.length).length;
-      throw new Error(
-        `tck [${options.name}]: ${unexecuted.length} of ${expected} canonical scenarios did not ` +
-          `run, so this run cannot support a conformance claim. If you filtered deliberately -- ` +
-          `'jest -t' while working on one scenario -- this failure is expected.\n  ` +
-          unexecuted.join('\n  '),
+      why.push(
+        `${unexecuted.length} of ${expected} canonical scenarios did not run, so this run cannot support a ` +
+          `conformance claim. If you filtered deliberately -- 'jest -t' while working on one scenario -- ` +
+          `this failure is expected.`,
       );
     }
     if (hookFailures.length) {
-      throw new Error(
-        `tck [${options.name}]: a hook failed, and a retry does not undo that: ${String(hookFailures[0].error)}`,
-      );
+      why.push(`A hook failed: ${String(hookFailures[0].error)}.`);
     }
+    throw new Error(
+      `tck [${options.name}]: ${[...why, `${failed.join(' and ') || 'the run'} failed`].join(' ')}` +
+        `\n  ${[...verdict.conformance, ...verdict.own].join('\n  ')}`,
+    );
   });
 }
