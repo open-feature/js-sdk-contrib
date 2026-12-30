@@ -397,10 +397,13 @@ changes belong upstream. Adopters need none of it — `nx package` copies them i
 library — while contributors run `git submodule update --init libs/shared/tck/spec`, which the
 `pullSpec` target behind `nx test tck` and `nx package tck` does for you.
 
-That dependency is a build-graph edge rather than an immutable fetch: it makes a stale checkout
-impossible to run _past_, not impossible to have. The failure it exists to stop happened here once
-before the edge existed — a rebase moved the gitlink, the working tree stayed on the previous pin,
-and the suite ran anyway, reporting byte-identical numbers against the wrong assets.
+That dependency is a build-graph edge rather than a check. It covers runs through Nx; a plain `jest`
+run reads whatever the checkout holds, and nothing yet compares the assets with the pin or records
+which revision a run read. That gap closes with the conformance report
+([js-sdk-contrib#1610](https://github.com/open-feature/js-sdk-contrib/pull/1610)), which names the
+revision. The failure the edge exists to stop happened here once before it: a rebase moved the
+gitlink, the working tree stayed on the previous pin, and the suite ran anyway, reporting
+byte-identical numbers against the wrong assets.
 
 ## Known gaps
 
