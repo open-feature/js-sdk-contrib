@@ -163,8 +163,11 @@ export class TckState {
    */
   context: EvaluationContext | undefined;
   details: EvaluationDetails<FlagValue> | undefined;
-  /** The error an evaluation threw, if any. See the "no exception" step for why this matters. */
-  thrown: unknown;
+  /**
+   * Every error an evaluation threw, in order. Kept across evaluations, unlike {@link details}: a
+   * second one succeeding does not undo that the first threw. See the "no exception" step.
+   */
+  readonly evaluationErrors: unknown[] = [];
   /** Every direct lifecycle call this scenario made, in order. */
   readonly lifecycle: LifecycleRecord[] = [];
   remembered: unknown;
@@ -187,7 +190,7 @@ export class TckState {
     this.flag = undefined;
     this.context = undefined;
     this.details = undefined;
-    this.thrown = undefined;
+    this.evaluationErrors.length = 0;
     this.lifecycle.length = 0;
     this.remembered = undefined;
     this.hasMemory = false;
@@ -246,15 +249,12 @@ export class TckState {
       .filter((record) => record.thrown !== undefined)
       .map((record) => ({ what: record.operation, error: record.thrown }));
 
-    if (this.thrown !== undefined) {
-      thrown.push({ what: 'the evaluation', error: this.thrown });
-    }
-    return thrown;
+    return [...thrown, ...this.evaluationErrors.map((error) => ({ what: 'the evaluation', error }))];
   }
 
   /** Whether the scenario has asked anything of the provider yet. */
   hasCalledProvider(): boolean {
-    return this.details !== undefined || this.thrown !== undefined || this.lifecycle.length > 0;
+    return this.details !== undefined || this.evaluationErrors.length > 0 || this.lifecycle.length > 0;
   }
 
   requireFlag(): FlagUnderTest {

@@ -210,3 +210,29 @@ describe('the flag metadata assertions', () => {
     await expect(run('the resolved metadata is empty')).rejects.toThrow(/expected a map/);
   });
 });
+
+describe('an evaluation that threw', () => {
+  it('is not forgotten when the scenario evaluates again', async () => {
+    let calls = 0;
+    const state = stateUnderTest();
+    state.client = {
+      getBooleanDetails: async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new Error('the first evaluation threw');
+        }
+        return { flagKey: 'boolean-flag', value: true, flagMetadata: {} };
+      },
+    } as unknown as TckState['client'];
+    const run = bindSteps(flagSteps(state));
+
+    await run('a Boolean-flag with key "boolean-flag" and a default value "false"');
+    await run('the flag was evaluated with details');
+    await run('the flag was evaluated with details');
+
+    expect(() => state.requireDetails()).not.toThrow();
+    await expect(async () => run('no exception should have been thrown')).rejects.toThrow(
+      'the evaluation threw Error: the first evaluation threw',
+    );
+  });
+});

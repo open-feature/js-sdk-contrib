@@ -68,7 +68,6 @@ export const flagSteps =
       const context = state.context;
 
       state.details = undefined;
-      state.thrown = undefined;
 
       try {
         switch (flag.type) {
@@ -88,7 +87,7 @@ export const flagSteps =
             break;
         }
       } catch (error) {
-        state.thrown = error;
+        state.evaluationErrors.push(error);
       }
     });
 
