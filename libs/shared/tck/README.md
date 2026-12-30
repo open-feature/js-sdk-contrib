@@ -231,13 +231,14 @@ very different claims.
 A run tests one configuration of a provider and gives **two results**, and Jest fails when either one
 does:
 
-| result          | fails when                                                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **conformance** | a basic scenario failed or did not run, or one whose capabilities are all claimed, or a claim had none that ran                             |
-| **own tests**   | a scenario of yours failed, a step is undefined, a file does not load or has no scenarios, or a filter or tag selection dropped all of them |
+| result          | fails when                                                                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **conformance** | a basic scenario failed or did not run, or one whose capabilities are all claimed, or a claim had none that ran                                     |
+| **own tests**   | a scenario of yours failed, a step is undefined, a file does not load or has no scenarios, or none ran and the capability gate skipped none of them |
 
-Own scenarios that did not run are listed. Where the capability gate skipped all of them the own tests
-do not fail, and do not say "PASSED" either.
+Own scenarios that did not run are listed. Where none ran and the capability gate skipped at least one
+of them, the own tests do not fail, and say "none ran" rather than "PASSED". Where only your tag
+selection or a filter dropped them, they fail.
 
 Each suite file ends by saying which, whether it passed or not, with the type of backend control and
 every capability as **claimed**, **not claimed** or **not expressible** in JavaScript. A capability

@@ -212,12 +212,19 @@ describe('the result of the own tests', () => {
     expect(status).toBe(1);
   }, 60_000);
 
-  it('does not fail where the capability gate skipped all of them, and does not say they passed', () => {
-    const { status, output } = run({ TCK_OWN: 'gated' });
+  it.each([
+    ['all of them', { TCK_OWN: 'gated' }],
+    ['one of them, a tag selection the rest', { TCK_OWN: 'mixed', TCK_EXCLUDE: '@own' }],
+  ])(
+    'does not fail where the capability gate skipped %s, and does not say they passed',
+    (_what, env) => {
+      const { status, output } = run(env);
 
-    expect(output).toContain(verdict('PASSED', 'none ran'));
-    expect(status).toBe(0);
-  }, 60_000);
+      expect(output).toContain(verdict('PASSED', 'none ran'));
+      expect(status).toBe(0);
+    },
+    60_000,
+  );
 });
 
 /**

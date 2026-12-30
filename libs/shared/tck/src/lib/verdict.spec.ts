@@ -52,6 +52,20 @@ describe('the verdict on a run', () => {
     expect(run({ record }).conformance).toEqual(['did not complete: gherkin/f.feature: claimed']);
   });
 
+  it('fails own tests of which none ran, unless the capability gate skipped one of them', () => {
+    const own = scenario('own');
+    const gatedOwn = scenario('own behind a capability', [Capability.Stale], [Capability.Stale]);
+    const deselected = { ...scenario('own deselected'), deselectedBecause: 'excluded by @own' };
+    const none = (planned: PlannedScenario[]) => run({ own: planned.map(at) }).own;
+
+    expect(none([gatedOwn])).toEqual([]);
+    expect(none([gatedOwn, deselected])).toEqual([]);
+    // Gated as well as deselected: the gate would have skipped it whatever the selection said.
+    expect(none([{ ...gatedOwn, deselectedBecause: 'excluded by @own' }])).toEqual([]);
+    expect(none([deselected])).toEqual([expect.stringContaining('none of your scenarios ran')]);
+    expect(none([own, deselected])).toEqual([expect.stringContaining('none of your scenarios ran')]);
+  });
+
   it('keeps the two results apart', () => {
     const own = scenario('own');
     const result = run({

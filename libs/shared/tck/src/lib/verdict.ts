@@ -63,9 +63,11 @@ export function judge(run: {
   }
 
   const ownRan = own.some(({ scenario }) => record.executed.has(scenario));
-  // A run that asked nothing of the adopter's own is not a pass, unless the capability gate skipped
-  // them all, which is what the claims say.
-  const dropped = !ownRan && own.some(({ scenario }) => !gatedOnly(scenario) && !scenario.broken);
+  // A run that asked nothing of the adopter's own is not a pass. Where the capability gate skipped at
+  // least one of them it does not fail either, the claims saying why, and is shown as "none ran".
+  // Skips by the adopter's own tag selection alone do fail.
+  const gated = own.some(({ scenario }) => scenario.missing.length > 0);
+  const dropped = !ownRan && !gated && own.some(({ scenario }) => !scenario.broken);
   const whyNone = (): string => {
     if (backendFailure !== undefined) {
       return `the backend did not start: ${String(backendFailure)}`;
@@ -93,11 +95,6 @@ export function judge(run: {
   }
 
   return { conformance, own: ownProblems };
-}
-
-/** Skipped because a capability is not claimed, and for no other reason. */
-function gatedOnly(scenario: PlannedScenario): boolean {
-  return scenario.missing.length > 0 && !scenario.deselectedBecause;
 }
 
 /**
