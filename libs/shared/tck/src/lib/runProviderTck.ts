@@ -29,7 +29,7 @@ import { eventSteps } from './steps/eventSteps';
 import { flagSteps } from './steps/flagSteps';
 import { providerSteps } from './steps/providerSteps';
 import { registerSuiteUnderTest } from './underTest';
-import { describeRun, judge } from './verdict';
+import { describeRun, judge, outdatedDeviations } from './verdict';
 import type { HookFailure, Placed } from './verdict';
 
 /** The glob matching the canonical feature files packaged with this library. */
@@ -396,9 +396,10 @@ export function runProviderTck(options: TckOptions): void {
           : [],
       );
     const own = place(false);
+    const placed = place(true);
     const verdict = judge({
       claimed: [...declared],
-      canonical: place(true),
+      canonical: placed,
       own,
       ownFailures,
       hookFailures,
@@ -412,6 +413,7 @@ export function runProviderTck(options: TckOptions): void {
         backendType: resolveBackendType(options.control),
         claimed: declared,
         knownDeviations,
+        outdated: outdatedDeviations(knownDeviations, placed, record),
         own,
         ownFailures,
         verdict,

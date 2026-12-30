@@ -104,6 +104,8 @@ export function describeRun(run: {
   backendType: BackendType;
   claimed: ReadonlySet<Capability>;
   knownDeviations: readonly KnownDeviation[];
+  /** Those of them that {@link outdatedDeviations} found, warned about instead of shown. */
+  outdated: readonly KnownDeviation[];
   own: readonly Placed[];
   ownFailures: ReadonlyArray<unknown>;
   verdict: Verdict;
@@ -122,9 +124,15 @@ export function describeRun(run: {
     `  claimed: ${lists.claimed.join(', ') || 'nothing'}`,
     `  not claimed: ${lists.notClaimed.join(', ') || 'nothing'}`,
     `  not expressible in JavaScript: ${lists.notExpressible.join(', ') || 'nothing'}`,
-    ...run.knownDeviations.map(
-      ({ capability, scenario, summary, issue }) =>
-        `  known deviation, ${capability ?? `'${scenario}'`}: ${summary} (${issue ?? 'not tracked'})`,
+    ...run.knownDeviations
+      .filter((deviation) => !run.outdated.includes(deviation))
+      .map(
+        ({ capability, scenario, summary, issue }) =>
+          `  known deviation, ${capability ?? `'${scenario}'`}: ${summary} (${issue ?? 'not tracked'})`,
+      ),
+    ...run.outdated.map(
+      ({ scenario, summary }) =>
+        `  WARNING: remove the known deviation for '${scenario}' (${summary}): the scenario passed`,
     ),
     ...section('conformance', verdict.conformance),
     ...section('own tests', verdict.own),
@@ -133,4 +141,24 @@ export function describeRun(run: {
       skipped.map(({ scenario }) => skipDisplayName(scenario)),
     ),
   ].join('\n');
+}
+
+/**
+ * The known deviations that no longer explain anything: they name a basic scenario, and every
+ * scenario of that name ran and passed. Warned about, so that the entry is removed, and left out of
+ * a report. They change no result, as no deviation does.
+ */
+export function outdatedDeviations(
+  deviations: readonly KnownDeviation[],
+  canonical: readonly Placed[],
+  record: RunRecord,
+): KnownDeviation[] {
+  return deviations.filter(({ scenario: named }) => {
+    const carrying = canonical.filter(({ scenario }) => scenario.title === named);
+    return (
+      named !== undefined &&
+      carrying.length > 0 &&
+      carrying.every(({ scenario }) => record.executed.has(scenario) && !record.failures.has(scenario))
+    );
+  });
 }

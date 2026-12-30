@@ -1,6 +1,6 @@
 import { Capability } from './capability';
 import { runJest } from './suiteRun.testkit';
-import { capabilityLists, judge } from './verdict';
+import { capabilityLists, judge, outdatedDeviations } from './verdict';
 import type { PlannedScenario } from './scenarioRunner';
 
 const scenario = (title: string, tags: Capability[] = [], missing: Capability[] = []): PlannedScenario => ({
@@ -114,5 +114,38 @@ describe('what a run says', () => {
       'The resolved details name the variant — SKIPPED: not claimed: @variants',
     );
     expect(unclaimed.status).toBe(0);
+  }, 60_000);
+});
+
+describe('a known deviation naming a scenario that passes', () => {
+  const rows = [scenario('outline'), scenario('outline')];
+  const deviation = { scenario: 'outline', summary: 's' };
+  const outdated = (executed: PlannedScenario[], failed: PlannedScenario[] = []) =>
+    outdatedDeviations([deviation], rows.map(at), {
+      executed: new Set(executed),
+      failures: new Map(failed.map((planned) => [planned, 'x'])),
+    });
+
+  it('is outdated once every scenario of that name ran and passed', () => {
+    expect(outdated(rows)).toEqual([deviation]);
+  });
+
+  it('stands while one of them fails, or has not run', () => {
+    expect(outdated(rows, [rows[1]])).toEqual([]);
+    expect(outdated([rows[0]])).toEqual([]);
+  });
+
+  it('is warned about in the output, naming the entry, and changes nothing', () => {
+    const { status, output } = runJest(['fixtures/suites/claims.suite.ts'], [], {
+      TCK_DEVIATION: 'An unknown flag key returns the code default',
+    });
+
+    expect(output).toContain(
+      "WARNING: remove the known deviation for 'An unknown flag key returns the code default' " +
+        '(the fixture says so): the scenario passed',
+    );
+    expect(output).not.toContain("known deviation, 'An unknown flag key returns the code default':");
+    expect(output).toContain('conformance PASSED');
+    expect(status).toBe(0);
   }, 60_000);
 });

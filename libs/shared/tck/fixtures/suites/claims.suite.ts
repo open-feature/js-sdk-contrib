@@ -7,11 +7,12 @@ import { runProviderTck } from '../../src/lib/runProviderTck';
 /**
  * The reference in-memory suite, claiming what the run that starts it asks for, `TCK_CLAIMS`.
  * `TCK_FAULT` breaks the provider: `value` answers every boolean wrongly, `variant` drops the
- * variant. `TCK_DEVIATION` names a capability to record a known deviation for.
+ * variant. `TCK_DEVIATION` names what to record a known deviation for: a capability tag, or the title
+ * of a basic scenario.
  */
 const control = new InProcessControl();
 const fault = process.env['TCK_FAULT'];
-const deviation = process.env['TCK_DEVIATION'] as Capability | undefined;
+const deviation = process.env['TCK_DEVIATION'];
 
 runProviderTck({
   name: 'claims',
@@ -29,5 +30,12 @@ runProviderTck({
     return provider;
   },
   capabilities: (process.env['TCK_CLAIMS'] ?? '').split(' ').filter(Boolean) as Capability[],
-  knownDeviations: deviation ? [KnownDeviation.untracked(deviation, 'the fixture says so')] : [],
+  knownDeviations: deviation
+    ? [
+        KnownDeviation.untracked(
+          deviation.startsWith('@') ? (deviation as Capability) : { scenario: deviation },
+          'the fixture says so',
+        ),
+      ]
+    : [],
 });

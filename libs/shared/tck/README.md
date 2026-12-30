@@ -220,7 +220,8 @@ runProviderTck({
 ```
 
 Naming a claimed capability is a configuration error, a claimed capability having to pass, and so is
-naming a scenario that is not a basic one. Where the specification permits the choice, leaving the
+naming a scenario that is not a basic one. A deviation whose scenario passes again is warned about at
+the end of the run, naming the entry to remove; the run does not fail for it. Where the specification permits the choice, leaving the
 capability unclaimed is the whole report. `summary` is required and the issue is not: two factories
 rather than one optional argument, an omitted URL and an untracked defect being the same value and
 very different claims.
