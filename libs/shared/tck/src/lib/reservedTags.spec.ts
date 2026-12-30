@@ -1,6 +1,7 @@
 import { parseFeature } from 'jest-cucumber';
-import { Capability, DECLARABLE_CAPABILITIES } from './capability';
-import { planScenarios, scenarioRunner, skipDisplayName } from './scenarioRunner';
+import { Capability } from './capability';
+import { runJest } from './suiteRun.testkit';
+import { planScenarios, skipDisplayName } from './scenarioRunner';
 
 /** A scenario as an adopter's own feature file might write it, with the tags given. */
 const extension = (tags: string) =>
@@ -8,42 +9,23 @@ const extension = (tags: string) =>
     ['Feature: Vendor', '', `  ${tags}`, '  Scenario: caches', '    Given a stable provider', ''].join('\n'),
   );
 
-/** What the runner registers with Jest for the one scenario of `parsed`, through either entry. */
-function registered(parsed: ReturnType<typeof parseFeature>, entry: 'run' | 'skip') {
-  const plan = planScenarios(parsed, new Set(DECLARABLE_CAPABILITIES), { include: [], exclude: ['@old'] });
-  const tests: Array<{ name: string; body: () => unknown }> = [];
-  const real = global.test;
-  global.test = Object.assign((name: string, body: () => unknown) => void tests.push({ name, body }), {
-    skip: (name: string) => void tests.push({ name, body: () => 'skipped' }),
-  }) as unknown as typeof global.test;
-
-  try {
-    const runner = scenarioRunner(parsed.title, plan);
-    const register = entry === 'run' ? runner.test : runner.test.skip;
-    register('caches', () => undefined);
-  } finally {
-    global.test = real;
-  }
-  return tests[0];
-}
-
 /**
- * A reserved tag gates nothing, so a scenario carrying one would run and pass as if the capability
- * had been checked. No capability can be declared for it, and an adopter has to use a tag of its own.
+ * A reserved tag is reserved because nothing carries it, so one that turns up is a run-integrity check
+ * failing, and a run whose integrity is in doubt has no result: not a failed one, and above all not a
+ * passed one.
  */
-describe('a reserved tag on an extension scenario', () => {
-  it.each(['run', 'skip'] as const)('fails the scenario, whether jest-cucumber would %s it', async (entry) => {
-    const scenario = registered(extension(Capability.Caching), entry);
+describe('a reserved tag on a collected scenario', () => {
+  it('leaves the run without a result, whoever wrote the scenario', () => {
+    const { status, output, tests } = runJest(['fixtures/suites/ownTests.suite.ts'], [], { TCK_OWN: 'reserved' });
 
-    expect(scenario.name).toBe('caches');
-    await expect(async () => scenario.body()).rejects.toThrow(
-      `'caches' carries ${Capability.Caching}, which is reserved: no capability can be declared for it`,
+    expect(output).toContain('tck [own-tests]: no result, a run-integrity check failed');
+    expect(output).toContain(
+      "extensions/reserved.feature: 'an own scenario with a reserved tag' carries @caching, which is reserved",
     );
-  });
-
-  it('leaves other scenarios alone', async () => {
-    await expect(async () => registered(extension('@vendor'), 'run').body()).not.toThrow();
-  });
+    expect(output).not.toMatch(/conformance (PASSED|FAILED)/);
+    expect(tests).toEqual([]);
+    expect(status).toBe(1);
+  }, 60_000);
 });
 
 describe('the reason an extension scenario is skipped for', () => {

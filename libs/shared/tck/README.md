@@ -246,6 +246,11 @@ does not turn a failure into a pass. **A filter that matches nothing in a file c
 the library**: Jest then runs no hooks and reports the file as skipped, so a CI job has to check that
 scenarios ran.
 
+**Some failures leave no result at all.** Where a run-integrity check fails or cannot be performed, a
+tag the library does not know on a canonical scenario, a reserved tag on any scenario, a capability
+that gates nothing, or a canonical feature that cannot be read or bound, the suite file fails while
+Jest collects it: nothing runs, neither result is printed, and nothing is reported.
+
 ## Running it
 
 The harness's own suites are Docker-free and run in the default build with `npx nx test tck`. An
@@ -291,8 +296,8 @@ directory, one file named twice, and two files with the same path under `extensi
 **Your scenarios are your own tests, apart from conformance.** The canonical ones are bound to the
 library's steps only, so nothing you define changes them, and what is wrong with yours fails yours and
 leaves them to run: a failing scenario, a step nobody defines, one that matches a canonical step and
-one of yours at once, a file that does not load. A reserved tag (`@caching`) on one of your scenarios fails it, there being
-nothing to declare for it: use a tag of your own.
+one of yours at once, a file that does not load. A reserved tag (`@caching`) on a scenario of yours is
+not a failed test but a failed integrity check, which leaves no result (see "What a run says"): use a tag of your own.
 
 Two things jest-cucumber would get wrong without a word are refused while the suite is planned: a
 `Scenario Outline` whose later rows need another step definition than the first, the outline being

@@ -138,6 +138,23 @@ export function planFeatures(
   return features.map(({ parsed, canonical }) => planScenarios(parsed, declared, canonical ? undefined : selection));
 }
 
+/**
+ * A run-integrity check that failed, or could not be performed: there is then no result. The suite
+ * fails while it is collected, so nothing runs, neither result is printed and nothing is reported.
+ */
+function noResult(name: string, why: string): Error {
+  return new Error(`tck [${name}]: no result, a run-integrity check failed: ${why}`);
+}
+
+/** Runs one step of collecting, a failure of which leaves no result. */
+function checked<T>(name: string, collect: () => T): T {
+  try {
+    return collect();
+  } catch (error) {
+    throw noResult(name, (error as Error).message);
+  }
+}
+
 /** Accepts an option that may be given once or several times, and always yields a list. */
 function asList<T>(value: T | readonly T[] | undefined): readonly T[] {
   if (value === undefined) {
@@ -217,7 +234,7 @@ export function runProviderTck(options: TckOptions): void {
   // The canonical set first and always, then whatever the adopter added, so no wiring mistake can
   // leave a canonical feature out.
   const features = [
-    ...loadTckFeatures(tagFilter),
+    ...checked(options.name, () => loadTckFeatures(tagFilter)),
     ...loadExtensionFeatures(asList(options.extensionFeatures), extensionTagFilter, ownFailures),
   ];
 
@@ -239,8 +256,9 @@ export function runProviderTck(options: TckOptions): void {
   features.forEach(({ uri, parsed, canonical: isCanonical }, position) => {
     const found = bindingProblems(uri, parsed, isCanonical ? canonicalDefinitions : ownDefinitions);
     if (isCanonical && found.size) {
-      throw new Error(
-        `tck [${options.name}]: ${uri} cannot be bound to the library's steps: ` +
+      throw noResult(
+        options.name,
+        `${uri} cannot be bound to the library's steps: ` +
           [...found].map(([title, problem]) => `'${title}': ${problem}`).join('; '),
       );
     }
@@ -266,8 +284,9 @@ export function runProviderTck(options: TckOptions): void {
   // a guarantee that holds only in `nx test tck` does not cover that run.
   const unknown = unknownCapabilityTags(canonicalTags);
   if (unknown.length) {
-    throw new Error(
-      `tck [${options.name}]: the canonical feature files carry ${unknown.join(' ')}, which this ` +
+    throw noResult(
+      options.name,
+      `the canonical feature files carry ${unknown.join(' ')}, which this ` +
         `library's Capability vocabulary does not know, so nothing gates those scenarios and they ` +
         `are mandatory for every adopter. Register the capability in Capability -- the assets have ` +
         `moved ahead of this library. Every tag in the canonical set is a capability tag, so an ` +
@@ -277,8 +296,9 @@ export function runProviderTck(options: TckOptions): void {
 
   const expired = expiredReservations(canonicalTags);
   if (expired.length) {
-    throw new Error(
-      `tck [${options.name}]: ${expired.join(' ')} is reserved here, but the executed ` +
+    throw noResult(
+      options.name,
+      `${expired.join(' ')} is reserved here, but the executed ` +
         `feature files now carry a scenario for it. Remove it from RESERVED_CAPABILITIES so ` +
         `adoptions can declare it, or those scenarios will be skipped for a capability nobody can ` +
         `claim.`,
@@ -287,10 +307,25 @@ export function runProviderTck(options: TckOptions): void {
 
   const canonical = plans.flatMap((plan, position) => (features[position].canonical ? plan : []));
 
+  // An adopter's scenario carrying a reserved tag is a collected one as much as a canonical one.
+  const reserved = plans.flatMap((plan, position) =>
+    plan
+      .filter((scenario) => !features[position].canonical && scenario.reserved.length)
+      .map(
+        (scenario) =>
+          `${features[position].uri}: '${scenario.title}' carries ${scenario.reserved.join(' ')}, which is ` +
+          `reserved: no capability can be claimed for it. Use a tag of your own.`,
+      ),
+  );
+  if (reserved.length) {
+    throw noResult(options.name, reserved.join(' '));
+  }
+
   const gatingNothing = capabilitiesGatingNothing(canonical);
   if (gatingNothing.length) {
-    throw new Error(
-      `tck [${options.name}]: no canonical scenario carries ${gatingNothing.join(' ')}, which this library ` +
+    throw noResult(
+      options.name,
+      `no canonical scenario carries ${gatingNothing.join(' ')}, which this library ` +
         `lets a provider claim. Either the feature files are not the ones it was built for, or the ` +
         `capability has outlived its scenarios.`,
     );

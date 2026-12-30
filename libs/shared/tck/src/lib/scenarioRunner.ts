@@ -16,10 +16,7 @@ export interface PlannedScenario {
   tags: string[];
   /** The capabilities gating this scenario that the provider does not have; empty means it runs. */
   missing: Capability[];
-  /**
-   * The reserved capabilities it is tagged with, which fails it: see {@link scenarioRunner}. Only an
-   * extension scenario can get that far with one, a canonical one failing the whole run.
-   */
+  /** The reserved capabilities it is tagged with, which leaves the run without a result. */
   reserved: Capability[];
   /**
    * Why its steps cannot be bound, which fails it. Only an extension scenario gets that far with one,
@@ -117,8 +114,8 @@ type ScenarioAction = (...args: unknown[]) => void | Promise<void> | undefined;
  * `record` collects the scenarios whose body started, for {@link unexecutedScenarios}, and those that
  * failed: an attempt that failed stays failed, so a test Jest retries fails again.
  *
- * A scenario that cannot be bound, or carries a reserved tag, is defined as a failing test, whether or
- * not it would have been skipped: it can neither pass nor be withheld.
+ * A scenario that cannot be bound is defined as a failing test, whether or not it would have been
+ * skipped: it can neither pass nor be withheld.
  */
 export function scenarioRunner(
   featureTitle: string,
@@ -160,13 +157,10 @@ export function scenarioRunner(
 
   /** Defines the scenario as a failing test where it can neither run nor be skipped. */
   const refused = (scenario: PlannedScenario): boolean => {
-    const reason = scenario.reserved.length
-      ? `'${scenario.title}' carries ${scenario.reserved.join(' ')}, which is reserved: no capability ` +
-        `can be declared for it, so nothing gates the scenario. Use a tag of your own.`
-      : scenario.broken && `'${scenario.title}' cannot be bound: ${scenario.broken}`;
-    if (!reason) {
+    if (!scenario.broken) {
       return false;
     }
+    const reason = `'${scenario.title}' cannot be bound: ${scenario.broken}`;
 
     test(scenario.title, () => {
       record?.failures.set(scenario, reason);

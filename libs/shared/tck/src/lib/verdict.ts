@@ -60,7 +60,7 @@ export function judge(run: {
     ...ownFailures.map(({ what, error }) => `does not load: ${what}: ${String(error)}`),
     ...own.flatMap((placed) => {
       const { scenario } = placed;
-      const failed = record.failures.has(scenario) || scenario.broken || scenario.reserved.length;
+      const failed = record.failures.has(scenario) || scenario.broken;
       return failed ? [`failed: ${at(placed)}`] : [];
     }),
   ];
