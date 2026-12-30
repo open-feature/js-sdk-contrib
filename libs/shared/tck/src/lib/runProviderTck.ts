@@ -242,6 +242,12 @@ export function runProviderTck(options: TckOptions): void {
   // seam reaching a Scenario Outline's example rows -- `scenarioNameTemplate` does not.
   const plans = planFeatures(features, declared, adopterTags);
 
+  features.forEach(({ uri, canonical: isCanonical }, position) => {
+    if (!isCanonical && !plans[position].length) {
+      ownFailures.push({ what: uri, error: new Error('it has no scenarios') });
+    }
+  });
+
   const canonicalDefinitions = collectDefinitions([providerSteps(state), flagSteps(state), eventSteps(state)]);
   const ownDefinitions: Definition[] = [...canonicalDefinitions];
   try {
@@ -350,7 +356,7 @@ export function runProviderTck(options: TckOptions): void {
 
   const record: RunRecord = { executed: new Set(), completed: new Set(), failures: new Map() };
   features.forEach(({ parsed }, position) => {
-    parsed.options.runner = scenarioRunner(parsed.title, plans[position], record);
+    parsed.options.runner = scenarioRunner(parsed.title, plans[position], record, !features[position].canonical);
   });
 
   // A retry runs the hooks again, so a hook that failed once is remembered apart from the test.
@@ -359,7 +365,7 @@ export function runProviderTck(options: TckOptions): void {
     try {
       await hook();
     } catch (error) {
-      hookFailures.push({ error, scenario: record.current });
+      hookFailures.push({ error, own: record.own, scenario: record.current });
       throw error;
     }
   };
@@ -416,6 +422,9 @@ export function runProviderTck(options: TckOptions): void {
 
     afterAll(
       noting(async () => {
+        // The suite's teardown is neither a scenario's nor the adopter's.
+        record.current = undefined;
+        record.own = false;
         // Registering a provider closes the one it replaces, so only the last scenario's is left
         // open; clearing the domain matters for a provider holding a network connection.
         await OpenFeature.clearProviders();
@@ -436,9 +445,17 @@ export function runProviderTck(options: TckOptions): void {
       }
     });
 
-    for (const { what, error } of ownFailures) {
-      test(`${what} does not load`, () => {
-        throw error;
+    if (ownFailures.length) {
+      describe('own tests that do not load', () => {
+        beforeAll(() => {
+          record.current = undefined;
+          record.own = true;
+        });
+        for (const { what, error } of ownFailures) {
+          test(`${what} does not load`, () => {
+            throw error;
+          });
+        }
       });
     }
   });
@@ -477,6 +494,7 @@ export function runProviderTck(options: TckOptions): void {
         ownFailures,
         verdict,
         ran: placed.some(({ scenario }) => record.executed.has(scenario)),
+        record,
       }),
     );
 

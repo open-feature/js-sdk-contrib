@@ -15,9 +15,10 @@ export interface Placed {
   scenario: PlannedScenario;
 }
 
-/** A hook that threw, and the scenario it ran around where that is known. */
+/** A hook that threw: whose feature it ran in, and the scenario it followed where there is one. */
 export interface HookFailure {
   error: unknown;
+  own?: boolean;
   scenario?: PlannedScenario;
 }
 
@@ -59,7 +60,13 @@ export function judge(run: {
     }
   }
 
+  const ownRan = own.some(({ scenario }) => record.executed.has(scenario));
+  // All of them left out by a filter or a tag selection is a run that asked nothing of the adopter's
+  // own, which is not a pass. All skipped by the capability gate is what the claims say.
+  const dropped = !ownRan && own.some(({ scenario }) => !gatedOnly(scenario) && !scenario.broken);
+
   const ownProblems = [
+    ...(dropped ? ['none of your scenarios ran: a filter or a tag selection dropped all of them'] : []),
     ...ownFailures.map(({ what, error }) => `does not load: ${what}: ${String(error)}`),
     ...own.flatMap((placed) => {
       const { scenario } = placed;
@@ -68,12 +75,16 @@ export function judge(run: {
     }),
   ];
 
-  const owned = new Set(own.map(({ scenario }) => scenario));
-  for (const { error, scenario } of hookFailures) {
-    (scenario && owned.has(scenario) ? ownProblems : conformance).push(`a hook failed: ${String(error)}`);
+  for (const { error, own: inOwn } of hookFailures) {
+    (inOwn ? ownProblems : conformance).push(`a hook failed: ${String(error)}`);
   }
 
   return { conformance, own: ownProblems };
+}
+
+/** Skipped because a capability is not claimed, and for no other reason. */
+function gatedOnly(scenario: PlannedScenario): boolean {
+  return scenario.missing.length > 0 && !scenario.deselectedBecause;
 }
 
 /**
@@ -114,12 +125,19 @@ export function describeRun(run: {
   verdict: Verdict;
   /** Whether any canonical scenario ran at all; where none did there is no result to give. */
   ran: boolean;
+  record: RunRecord;
 }): string {
   const { name, backendType, verdict, own } = run;
   const lists = capabilityLists(run.claimed);
   const result = (problems: readonly string[]) => (problems.length ? 'FAILED' : 'PASSED');
-  const ownResult = own.length || run.ownFailures.length || verdict.own.length ? result(verdict.own) : 'none';
   const skipped = own.filter(({ scenario }) => scenario.missing.length || scenario.deselectedBecause);
+  const notRun = own.filter(
+    ({ scenario }) =>
+      !scenario.missing.length && !scenario.deselectedBecause && !scenario.broken && !run.record.executed.has(scenario),
+  );
+  // "PASSED" is only said of own tests of which at least one ran.
+  const passed = own.some(({ scenario }) => run.record.executed.has(scenario)) ? 'PASSED' : 'none ran';
+  const ownResult = verdict.own.length ? 'FAILED' : own.length ? passed : 'none';
   const section = (title: string, entries: readonly string[]) =>
     entries.length ? [`  ${title}:`, ...entries.map((entry) => `    ${entry}`)] : [];
 
@@ -150,6 +168,10 @@ export function describeRun(run: {
     ),
     ...section('conformance', verdict.conformance),
     ...section('own tests', verdict.own),
+    ...section(
+      'own tests not run',
+      notRun.map(({ uri, scenario }) => `${uri}: ${scenario.title}`),
+    ),
     ...section(
       'own tests skipped',
       skipped.map(({ scenario }) => skipDisplayName(scenario)),

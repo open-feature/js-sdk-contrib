@@ -167,3 +167,55 @@ describe('a result that no test of the run shows', () => {
     expect(status).toBe(1);
   }, 60_000);
 });
+
+describe('the result of the own tests', () => {
+  const run = (env: NodeJS.ProcessEnv, args: string[] = []) =>
+    runJest(['fixtures/suites/ownTests.suite.ts'], args, { TCK_OWN: 'passing', ...env });
+  const verdict = (conformance: string, own: string) => `tck [own-tests]: conformance ${conformance}, own tests ${own}`;
+
+  it('takes a hook that failed before an own scenario, leaving conformance alone', () => {
+    const { status, output } = run({ TCK_HOOK: '1' });
+
+    expect(output).toContain(verdict('PASSED', 'FAILED'));
+    expect(status).toBe(1);
+  }, 60_000);
+
+  it('lists an own scenario a filter left out, and passes on those that ran', () => {
+    const { status, output } = run({}, ['--testNamePattern', '^(?!.*a second own scenario)']);
+
+    expect(output).toContain(verdict('PASSED', 'PASSED'));
+    expect(output).toContain('own tests not run:');
+    expect(output).toContain('extensions/passing.feature: a second own scenario');
+    expect(status).toBe(0);
+  }, 60_000);
+
+  it.each([
+    ['a filter', {}, ['--testNamePattern', '^(?!.*own scenario)']],
+    ['a tag selection', { TCK_EXCLUDE: '@own' }, []],
+  ] as const)(
+    'fails where %s drops all of them',
+    (_what, env, args) => {
+      const { status, output } = run(env, [...args]);
+
+      expect(output).toContain(verdict('PASSED', 'FAILED'));
+      expect(output).toContain('none of your scenarios ran');
+      expect(status).toBe(1);
+    },
+    60_000,
+  );
+
+  it('fails for a file that has no scenarios', () => {
+    const { status, output } = run({ TCK_OWN: 'empty' });
+
+    expect(output).toContain(verdict('PASSED', 'FAILED'));
+    expect(output).toContain('extensions/empty.feature: Error: it has no scenarios');
+    expect(status).toBe(1);
+  }, 60_000);
+
+  it('does not fail where the capability gate skipped all of them, and does not say they passed', () => {
+    const { status, output } = run({ TCK_OWN: 'gated' });
+
+    expect(output).toContain(verdict('PASSED', 'none ran'));
+    expect(status).toBe(0);
+  }, 60_000);
+});

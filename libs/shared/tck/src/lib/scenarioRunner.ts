@@ -96,6 +96,8 @@ export interface RunRecord {
   failures: Map<PlannedScenario, unknown>;
   /** The scenario whose body ran last, for the hooks that follow it. */
   current?: PlannedScenario;
+  /** Whether the feature being run is the adopter's own, for a hook that runs before any body. */
+  own?: boolean;
 }
 
 /** A Jest `describe` body, typed as jest-cucumber's `TestGroup` expects. */
@@ -123,6 +125,7 @@ export function scenarioRunner(
   featureTitle: string,
   planned: readonly PlannedScenario[],
   record?: RunRecord,
+  own = false,
 ): IJestLike {
   let index = 0;
 
@@ -134,7 +137,14 @@ export function scenarioRunner(
     index = 0;
     // Jest evaluates a describe body synchronously, so every scenario of this feature is defined
     // before this call returns.
-    describe(title, body);
+    describe(title, (...args: unknown[]) => {
+      if (record) {
+        beforeAll(() => {
+          record.own = own;
+        });
+      }
+      body(...args);
+    });
   };
 
   const next = (title: string): PlannedScenario => {

@@ -71,7 +71,8 @@ describe('the verdict on a run', () => {
     const own = scenario('own');
     const result = run({
       own: [at(own)],
-      hookFailures: [{ error: 'first', scenario: basic }, { error: 'second', scenario: own }, { error: 'third' }],
+      hookFailures: [{ error: 'first', scenario: basic }, { error: 'second', own: true }, { error: 'third' }],
+      record: ran([basic, claimed, own]),
     });
 
     expect(result.conformance).toEqual(['a hook failed: first', 'a hook failed: third']);
