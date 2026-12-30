@@ -31,6 +31,7 @@
     },
     "tck": {
       "executor": "@nx/jest:jest",
+      "cache": false,
       "outputs": ["{workspaceRoot}/coverage/libs/providers/ofrep"],
       "inputs": [
         "default",
