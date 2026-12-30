@@ -8,5 +8,4 @@ runProviderTck({
   name: 'second',
   control,
   newProvider: () => control.newProvider(),
-  capabilities: [],
 });

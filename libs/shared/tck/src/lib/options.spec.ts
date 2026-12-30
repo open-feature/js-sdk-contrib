@@ -341,18 +341,11 @@ describe('the @reinitialization capability', () => {
 });
 
 describe('resolving a suite capabilities', () => {
-  it('declares every declarable capability by default, and neither undeclarable kind', () => {
-    // "Declare everything" is the recommended starting point for a new adoption, and must not mean
-    // "declare things nothing tested" or "things no provider in this language could be asked".
-    const { declared } = resolveCapabilities(optionsFor({ newUnavailableProvider: () => ({}) as never }));
+  it('claims nothing by default, so that every gated scenario is skipped', () => {
+    const { declared, undeclared } = resolveCapabilities(optionsFor({}));
 
-    expect([...declared].sort()).toEqual([...DECLARABLE_CAPABILITIES].sort());
-    for (const capability of RESERVED_CAPABILITIES) {
-      expect(declared.has(capability)).toBe(false);
-    }
-    for (const capability of Object.keys(INEXPRESSIBLE_CAPABILITIES)) {
-      expect(declared.has(capability as Capability)).toBe(false);
-    }
+    expect([...declared]).toEqual([]);
+    expect(undeclared.sort()).toEqual(ALL_CAPABILITIES.filter((c) => !RESERVED_CAPABILITIES.includes(c)).sort());
   });
 
   it('refuses a suite that declares a reserved capability', () => {

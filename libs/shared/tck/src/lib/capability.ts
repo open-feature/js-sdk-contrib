@@ -157,12 +157,11 @@ export function inexpressibleReason(capability: Capability): string | undefined 
 export const ALL_CAPABILITIES: readonly Capability[] = Object.freeze(Object.values(Capability));
 
 /**
- * Every capability an adoption may declare: {@link ALL_CAPABILITIES} without the reserved ones and
- * the ones {@link INEXPRESSIBLE_CAPABILITIES} says this SDK cannot ask.
+ * Every capability an adoption can claim: {@link ALL_CAPABILITIES} without the reserved ones and the
+ * ones {@link INEXPRESSIBLE_CAPABILITIES} says this SDK cannot ask.
  *
- * A reasonable starting point for a new adoption: declare all of these, run the suite, and remove
- * only what the provider genuinely cannot do. It is also what {@link TckOptions.capabilities}
- * defaults to, so "declare everything" cannot mean "declare things nothing tested".
+ * Not part of the published API: a claim is written out, one capability at a time, and there is no
+ * way to claim them all.
  */
 export const DECLARABLE_CAPABILITIES: readonly Capability[] = Object.freeze(
   ALL_CAPABILITIES.filter((capability) => !isReserved(capability) && !isInexpressible(capability)),

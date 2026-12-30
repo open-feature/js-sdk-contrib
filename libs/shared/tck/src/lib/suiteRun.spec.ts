@@ -1,3 +1,5 @@
+import { loadTckFeatures } from './runProviderTck';
+import { planScenarios } from './scenarioRunner';
 import { runJest } from './suiteRun.testkit';
 
 /** What the harness wires into Jest, seen from a whole run of a suite. */
@@ -20,7 +22,7 @@ describe('a suite run by Jest', () => {
     const incomplete = /tck \[[a-z-]+\]: (\d+) of \1 canonical scenarios did not run/;
 
     it('fails when a filter selects only that test', () => {
-      const { status, output } = runJest(['fixtures/suites/withOwnTest.suite.ts'], '-t', 'own test');
+      const { status, output } = runJest(['fixtures/suites/withOwnTest.suite.ts'], ['-t', 'own test']);
 
       expect(output).toMatch(incomplete);
       expect(status).toBe(1);
@@ -45,7 +47,7 @@ describe('a suite run by Jest', () => {
     }, 60_000);
 
     it('fails only the file a filter cut into, a filter matching nothing in a file going unseen', () => {
-      const { status, output } = runJest(both, '-t', 'own test');
+      const { status, output } = runJest(both, ['-t', 'own test']);
 
       expect(output).toContain('tck [with-own-test]:');
       expect(output).not.toContain('tck [second]:');
@@ -53,4 +55,27 @@ describe('a suite run by Jest', () => {
       expect(status).toBe(1);
     }, 60_000);
   });
+});
+
+/** The canonical titles, split by whether any capability tag gates them. */
+function canonicalTitles(): { basic: string[]; gated: string[] } {
+  const plans = loadTckFeatures(undefined).flatMap(({ parsed }) => planScenarios(parsed, new Set()));
+  return {
+    basic: plans.filter((scenario) => !scenario.missing.length).map(({ title }) => title),
+    gated: plans.filter((scenario) => scenario.missing.length).map(({ title }) => title),
+  };
+}
+
+describe('a suite that claims nothing', () => {
+  it('runs exactly the basics, and reports every other canonical scenario as skipped', () => {
+    const { status, tests } = runJest(['fixtures/suites/second.suite.ts']);
+    const { basic, gated } = canonicalTitles();
+
+    expect(basic.length).toBeGreaterThan(0);
+    expect(tests.filter((test) => test.status === 'passed').map((test) => test.title)).toEqual(basic);
+    expect(tests.filter((test) => test.status !== 'passed').map((test) => test.title.split(' — SKIPPED: ')[0])).toEqual(
+      gated,
+    );
+    expect(status).toBe(0);
+  }, 60_000);
 });

@@ -32,7 +32,8 @@ runContainerizedProviderTck({
   backendPorts: [8013],
   newProvider: (endpoint) => new MyProvider({ host: endpoint.host, port: endpoint.port(8013) }),
   newUnavailableProvider: () => new MyProvider({ host: 'localhost', port: 9999 }),
-  capabilities: [Capability.Events, Capability.Object],
+  // What this provider claims. Nothing is claimed by default.
+  capabilities: [Capability.Lifecycle, Capability.UnavailableInit, Capability.Object],
 });
 ```
 
@@ -54,7 +55,7 @@ runProviderTck({
   name: 'my-provider',
   control,
   newProvider: () => control.newProvider(),
-  capabilities: [Capability.ConfigurationChange, Capability.Object],
+  capabilities: [Capability.Events, Capability.ConfigurationChange, Capability.Object],
 });
 ```
 
@@ -69,20 +70,20 @@ control-API document are **packaged with the library**: adoption needs no submod
 
 ### `runProviderTck`
 
-| option                   | default        | what it is                                               |
-| ------------------------ | -------------- | -------------------------------------------------------- |
-| `name` **(req)**         | —              | suite name; the _configuration_ in a report              |
-| `newProvider` **(req)**  | —              | builds the provider, once per scenario                   |
-| `control` **(req)**      | —              | the `BackendControl` the steps drive                     |
-| `newUnavailableProvider` | —              | a provider pointed at a dead backend, for `@unavailable` |
-| `capabilities`           | all declarable | what this provider supports; narrow it, do not widen     |
-| `knownDeviations`        | none           | requirements this provider is known to fail              |
-| `extensionFeatures`      | —              | vendor features: a directory, a file, or a list          |
-| `extensionSteps`         | —              | steps for words the canonical vocabulary lacks           |
-| `includeTags`            | —              | run only extension scenarios carrying one of these tags  |
-| `excludeTags`            | —              | skip extension scenarios carrying one of these tags      |
-| `eventTimeoutMs`         | `12000`        | time to observe a backend change                         |
-| `readyTimeoutMs`         | `30000`        | time to reach `READY`, `STALE` or `ERROR`                |
+| option                   | default | what it is                                               |
+| ------------------------ | ------- | -------------------------------------------------------- |
+| `name` **(req)**         | —       | suite name; the _configuration_ in a report              |
+| `newProvider` **(req)**  | —       | builds the provider, once per scenario                   |
+| `control` **(req)**      | —       | the `BackendControl` the steps drive                     |
+| `newUnavailableProvider` | —       | a provider pointed at a dead backend, for `@unavailable` |
+| `capabilities`           | none    | what this provider claims; see below                     |
+| `knownDeviations`        | none    | requirements this provider is known to fail              |
+| `extensionFeatures`      | —       | vendor features: a directory, a file, or a list          |
+| `extensionSteps`         | —       | steps for words the canonical vocabulary lacks           |
+| `includeTags`            | —       | run only extension scenarios carrying one of these tags  |
+| `excludeTags`            | —       | skip extension scenarios carrying one of these tags      |
+| `eventTimeoutMs`         | `12000` | time to observe a backend change                         |
+| `readyTimeoutMs`         | `30000` | time to reach `READY`, `STALE` or `ERROR`                |
 
 `eventTimeoutMs` is the knob that matters: set it to comfortably exceed your provider's worst-case
 detection latency, or the suite reports timeouts that are really impatience.
@@ -139,7 +140,8 @@ and the TCK turns the gap into a reported skip or a failure that names the fix.
 ## Declaring capabilities
 
 Each scenario exercising an optional part of the contract carries a Gherkin tag, and a provider
-declares what it supports (each name below is a member of `Capability`):
+claims what it supports (each name below is a member of `Capability`). **Nothing is claimed by
+default**, and there is no "claim all": write the list out.
 
 | Capability            | Tag                     | Meaning                                                      |
 | --------------------- | ----------------------- | ------------------------------------------------------------ |
@@ -160,9 +162,10 @@ declares what it supports (each name below is a member of `Capability`):
 | `NumericCoercion`     | `@numeric-coercion`     | **not declarable here** — [see below](#javascript-notes)     |
 | `Caching`             | `@caching`              | reserved; **not declarable** — no scenarios yet              |
 
-Untagged scenarios are mandatory and always run; `capabilities` defaults to every _declarable_ one.
-**A scenario whose capability was not declared is skipped, with the reason in the test name — never
-passed:**
+Untagged scenarios are the basics: they always run. A scenario with tags runs only if every one of
+its capabilities is claimed, and a claim is for all of the capability, one failing scenario of it
+failing the run. **A scenario whose capability was not claimed is skipped, with the reason in the
+test name — never passed:**
 
 ```
 ○ skipped Losing the backend makes the provider stale... — SKIPPED: provider does not declare @stale

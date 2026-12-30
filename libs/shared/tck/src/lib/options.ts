@@ -3,7 +3,6 @@ import type { Provider } from '@openfeature/server-sdk';
 import {
   ALL_CAPABILITIES,
   Capability,
-  DECLARABLE_CAPABILITIES,
   RESERVED_CAPABILITIES,
   inexpressibleReason,
   isInexpressible,
@@ -69,11 +68,13 @@ export interface TckOptions {
   newUnavailableProvider?: ProviderFactory;
 
   /**
-   * Which optional parts of the provider contract this provider supports.
+   * The optional parts of the provider contract this provider claims to support. **Nothing is claimed
+   * by default.**
    *
-   * Scenarios tagged with an undeclared capability are reported as skipped, with the reason in the
-   * test name — never as passed. Defaults to every *declarable* capability; narrow it rather than
-   * widening it.
+   * The basics, the scenarios without a capability tag, always run. A scenario with tags runs only if
+   * every one of its capabilities is claimed; otherwise it is reported as skipped, with the reason in
+   * the test name — never as passed. A claim is for all of the capability: one failing scenario of it
+   * fails the run. List each one, so that the list shows what the provider claims.
    *
    * Naming a **reserved** ({@link RESERVED_CAPABILITIES}) or an **inexpressible**
    * ({@link INEXPRESSIBLE_CAPABILITIES}) capability here is rejected rather than passed through.
@@ -319,7 +320,7 @@ export function resolveCapabilities(options: TckOptions): ResolvedCapabilities {
     );
   }
 
-  const declared = new Set<Capability>(options.capabilities ?? DECLARABLE_CAPABILITIES);
+  const declared = new Set<Capability>(options.capabilities ?? []);
 
   if (declared.has(Capability.UnavailableInit) && !options.newUnavailableProvider) {
     throw new Error(
