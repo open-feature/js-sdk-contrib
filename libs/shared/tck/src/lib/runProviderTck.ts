@@ -419,9 +419,16 @@ export function runProviderTck(options: TckOptions): void {
   // Jest gives up on never throws, and is noticed at the next hook by still being under way.
   const hookFailures: HookFailure[] = [];
   let underWay: Omit<HookFailure, 'error'> | undefined;
+  const note = (error: unknown, { own, scenario }: Omit<HookFailure, 'error'>): void => {
+    hookFailures.push({ error, own, scenario });
+    // A canonical scenario a hook failed around has failed, whether or not its body ran.
+    if (!own && scenario && !record.failures.has(scenario)) {
+      record.failures.set(scenario, new Error(`a hook failed: ${String(error)}`));
+    }
+  };
   const noteUnfinished = (): void => {
     if (underWay) {
-      hookFailures.push({ ...underWay, error: new Error('it did not finish in time') });
+      note(new Error('it did not finish in time'), underWay);
       underWay = undefined;
     }
   };
@@ -435,7 +442,7 @@ export function runProviderTck(options: TckOptions): void {
     } catch (error) {
       // One that fails after Jest gave up on it has been noted already.
       if (underWay === started) {
-        hookFailures.push({ error, ...started });
+        note(error, started);
       }
       throw error;
     } finally {
@@ -588,11 +595,9 @@ export function runProviderTck(options: TckOptions): void {
     );
 
     // Before the run is failed below: a run with a failed scenario gets a report, and a partial run
-    // or one with no result does not. A scenario a hook failed around was started and failed, whether
-    // or not its body ran.
-    const hooked = hookFailures.flatMap(({ scenario }) => (scenario ? [scenario] : []));
-    const partial = unexecutedScenarios(canonical, new Set([...record.executed, ...hooked])).length > 0;
-    if (reportDir && ran && !partial && backendStart.failure === undefined) {
+    // or one with no result does not. A scenario that failed was started, if not its body.
+    const unexecuted = unexecutedScenarios(canonical, new Set([...record.executed, ...record.failures.keys()]));
+    if (reportDir && ran && !unexecuted.length && backendStart.failure === undefined) {
       const results = conformanceResults({
         // A report is about conformance, so the canonical features are all it carries.
         features: features.flatMap(({ uri, source, canonical: isCanonical }, position) =>
@@ -645,7 +650,6 @@ export function runProviderTck(options: TckOptions): void {
     }
 
     const why: string[] = [];
-    const unexecuted = unexecutedScenarios(canonical, record.executed);
     if (unexecuted.length) {
       const expected = canonical.filter((scenario) => !scenario.missing.length).length;
       why.push(

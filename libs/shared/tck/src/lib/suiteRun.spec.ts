@@ -110,6 +110,9 @@ describe('a failure in a suite that retries', () => {
     const { status, output, tests } = retried('hook');
 
     expect(output).toContain('a hook failed: Error: the backend did not reset');
+    // Its body never ran, and it is a scenario that failed all the same.
+    expect(output).toContain('failed: gherkin/errors.feature: ');
+    expect(output).not.toContain('did not run');
     expect(tests.filter((test) => test.status === 'failed')).toHaveLength(1);
     expect(status).toBe(1);
   }, 60_000);

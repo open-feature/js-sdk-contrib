@@ -215,7 +215,7 @@ export function pairPickles(
 }
 
 /** The outcome of one canonical scenario, from what the run recorded. */
-function outcome(scenario: PlannedScenario, record: RunRecord, hookFailures: readonly HookFailure[]): Outcome {
+function outcome(scenario: PlannedScenario, record: RunRecord): Outcome {
   const times = record.times?.get(scenario);
   const failed = (message: string): Outcome => ({ status: TestStepResultStatus.FAILED, ...times, message });
 
@@ -225,11 +225,6 @@ function outcome(scenario: PlannedScenario, record: RunRecord, hookFailures: rea
   }
   if (scenario.missing.length) {
     return { status: TestStepResultStatus.SKIPPED, message: skipReason(scenario) };
-  }
-  // The hooks are part of a scenario: one that failed around it failed it, whatever its body did.
-  const hook = hookFailures.find((failure) => failure.scenario === scenario);
-  if (hook) {
-    return failed(`a hook failed: ${String(hook.error)}`);
   }
   // A run in which one did not start has no report, so what did not complete did start.
   return record.completed.has(scenario)
@@ -250,18 +245,17 @@ export function conformanceResults(run: {
   startedAt?: number;
 }): { ndjson: string; statusCounts: Record<string, number> } {
   const messages = new ConformanceMessages(IdGenerator.incrementing(), run.startedAt);
-  const hookFailures = run.hookFailures ?? [];
 
   for (const { uri, source, scenarios } of run.features) {
     const feature = readFeatureMessages(uri, source, messages.newId);
     messages.addFeature(feature);
     for (const { scenario, pickleId } of pairPickles(uri, scenarios, feature.planned)) {
-      messages.record(pickleId, outcome(scenario, run.record, hookFailures));
+      messages.record(pickleId, outcome(scenario, run.record));
     }
   }
 
   // A hook of the suite's own teardown has no scenario to be held against.
-  const unplaced = hookFailures.filter(({ scenario }) => !scenario);
+  const unplaced = (run.hookFailures ?? []).filter(({ scenario }) => !scenario);
   const message = unplaced.map(({ error }) => `a hook failed: ${String(error)}`).join('; ');
 
   return {
