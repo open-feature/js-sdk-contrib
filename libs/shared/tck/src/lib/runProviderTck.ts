@@ -8,6 +8,7 @@ import { adopterTagFilter, resolveAdopterTags } from './adopterTags';
 import { resolveAssetDir } from './assets';
 import type { Capability } from './capability';
 import { expiredReservations, unknownCapabilityTags } from './capability';
+import { capabilitiesGatingNothing, describeUntestableClaim, untestableClaims } from './claims';
 import { CANONICAL_PREFIX, featureFiles, featureUri, resolveExtensionFeatures } from './extensions';
 import { droppedTags, outlineStepProblems, recordingMatchers } from './featureChecks';
 import type { StepMatcher } from './featureChecks';
@@ -225,6 +226,25 @@ export function runProviderTck(options: TckOptions): void {
     );
   }
 
+  const canonical = plans.flatMap((plan, position) => (features[position].canonical ? plan : []));
+
+  const gatingNothing = capabilitiesGatingNothing(canonical);
+  if (gatingNothing.length) {
+    throw new Error(
+      `tck [${options.name}]: no canonical scenario carries ${gatingNothing.join(' ')}, which this library ` +
+        `lets a provider claim. Either the feature files are not the ones it was built for, or the ` +
+        `capability has outlived its scenarios.`,
+    );
+  }
+
+  const untestable = untestableClaims(canonical, declared);
+  if (untestable.length) {
+    throw new Error(
+      `tck [${options.name}]: ${untestable.map(describeUntestableClaim).join('; ')}. A claim nothing can test ` +
+        `is refused before the run: claim what is named as well, or drop the claim.`,
+    );
+  }
+
   const executed = new Set<PlannedScenario>();
   features.forEach(({ parsed }, position) => {
     parsed.options.runner = scenarioRunner(parsed.title, plans[position], executed);
@@ -303,7 +323,6 @@ export function runProviderTck(options: TckOptions): void {
   afterAll(() => {
     // The canonical set is the whole of a conformance claim, so a run that left part of it out has
     // to fail. Extension scenarios are the adopter's to filter.
-    const canonical = plans.flatMap((plan, position) => (features[position].canonical ? plan : []));
     const unexecuted = unexecutedScenarios(canonical, executed);
     if (unexecuted.length) {
       const expected = canonical.filter((scenario) => !scenario.missing.length).length;

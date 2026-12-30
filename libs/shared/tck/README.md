@@ -141,7 +141,9 @@ and the TCK turns the gap into a reported skip or a failure that names the fix.
 
 Each scenario exercising an optional part of the contract carries a Gherkin tag, and a provider
 claims what it supports (each name below is a member of `Capability`). **Nothing is claimed by
-default**, and there is no "claim all": write the list out.
+default**, and there is no "claim all": write the list out. A claim no canonical scenario can test is
+refused before the run, naming what to claim with it: `@events` alone runs nothing, both its
+scenarios needing `@configuration-change` or `@stale` as well.
 
 | Capability            | Tag                     | Meaning                                                      |
 | --------------------- | ----------------------- | ------------------------------------------------------------ |
