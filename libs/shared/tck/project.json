@@ -21,6 +21,18 @@
         "parallel": false
       }
     },
+    "build": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["package"],
+      "cache": false,
+      "options": {
+        "commands": [
+          "tsc --noEmit -p libs/shared/tck/tsconfig.lib.json",
+          "tsc --noEmit -p libs/shared/tck/tsconfig.spec.json"
+        ],
+        "parallel": false
+      }
+    },
     "lint": {
       "executor": "@nx/eslint:lint",
       "outputs": ["{options.outputFile}"]
