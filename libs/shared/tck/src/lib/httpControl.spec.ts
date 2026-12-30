@@ -152,6 +152,24 @@ describe('HttpControl', () => {
     expect(calls).toEqual([`POST ${BASE}/start?config=metadata`]);
   });
 
+  it.each(['/reset', '/start', '/change', '/stop'])('accepts only 200 from %s', async (path) => {
+    // The control API promises with a 200 that the new state is being served. A 202 is a promise of
+    // nothing of the kind, and a scenario racing it blames the provider.
+    statuses.set(path, 202);
+    if (path === '/start') {
+      statuses.set('/reset', 404);
+    }
+    const subject = control();
+    const call = {
+      '/reset': () => subject.prepareScenario(),
+      '/start': () => subject.prepareScenario(),
+      '/change': () => subject.changeFlag(),
+      '/stop': () => subject.disconnect(),
+    }[path as '/reset' | '/start' | '/change' | '/stop'];
+
+    await expect(call()).rejects.toThrow(new RegExp(`POST ${path}.* returned 202`));
+  });
+
   it('fails loudly on an unexpected status', async () => {
     // Silence would leave the scenario running against a backend in an unknown state and reporting
     // whatever it found as a conformance result.

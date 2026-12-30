@@ -155,7 +155,7 @@ export class HttpControl implements BackendControl, ConnectionControl, Configura
       return;
     }
 
-    if (status < 200 || status >= 300) {
+    if (status !== 200) {
       throw new Error(`POST /reset on ${this.base()} returned ${status}`);
     }
 
@@ -271,10 +271,10 @@ export class HttpControl implements BackendControl, ConnectionControl, Configura
     this.backendMaybeDown = false;
   }
 
-  /** Performs a control call and fails on any non-2xx response. */
+  /** Performs a control call and fails on any response but 200, the one the control API defines. */
   private async require(path: string, query?: Record<string, string>): Promise<void> {
     const status = await this.call(path, query);
-    if (status < 200 || status >= 300) {
+    if (status !== 200) {
       throw new Error(`POST ${path} on ${this.base()} returned ${status}`);
     }
   }
