@@ -4,4 +4,4 @@
 // open-feature/spec submodule and rewrites this file from it.
 
 /** The open-feature/spec commit the conformance artifacts in `spec/` were taken from. */
-export const SPEC_REVISION = 'bda599f1db440aa8d395d1d3af7b9b3cc3103b98';
+export const SPEC_REVISION = '10b1a610ed0afe6bf0e38b441d7362f5a76cb47d';
