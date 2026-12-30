@@ -182,6 +182,14 @@ describe('the flag metadata assertions', () => {
     );
   });
 
+  it.each(['Integer', 'Float'])('refuses to expect null of an %s row, which 0 would satisfy', async (type) => {
+    evaluated({ count: 0 });
+
+    await expect(async () =>
+      run('the resolved metadata should contain', [metadataRow('count', type, 'null')]),
+    ).rejects.toThrow(`metadata 'count' (${type}) cannot expect null`);
+  });
+
   it('refuses a metadata type flag metadata cannot carry', async () => {
     evaluated({ scope: 'eu' });
 

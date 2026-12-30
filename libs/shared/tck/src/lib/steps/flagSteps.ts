@@ -309,6 +309,12 @@ function assertMetadataValue(key: string, type: MetadataType, expected: unknown,
     return;
   }
 
+  // The literal `null` converts to null for every type, and null counts as 0 in the comparison
+  // below, so a row expecting it would be satisfied by an entry that is 0.
+  if (expected === null) {
+    throw new Error(`${where} cannot expect null: a numeric entry has a value, or the row does not belong here`);
+  }
+
   if (typeof actual !== 'number' || Number.isNaN(actual)) {
     throw new Error(`${where} was ${describeValue(actual)}, which this row declares numeric`);
   }
