@@ -220,10 +220,14 @@ Java's `KnownDeviation` field for field.
 ## Running it
 
 The harness's own suites are Docker-free and run in the default build with `npx nx test tck`. An
-adoption gets a **target of its own** that no CI job invokes — `npx nx tck providers-flagd`,
-`npx nx tck providers-ofrep` — run deliberately before merging a change to the suite or to a
-provider it covers; why it is not a required gate is
-[Appendix F, "Running the suite in CI"][appendix-f]. The exclusion is a Jest project of its own
+adoption gets a **target of its own**, outside the default build — `npx nx tck providers-flagd`,
+`npx nx tck providers-ofrep`. CI runs each as a job of its own, named `<provider> / tck`, when a pull
+request changes the provider or anything shared. A provider is picked up by having a `tck` target, and
+its job only informs until an empty `.tck-blocking` file in the provider's folder makes it block; what
+speaks for and against blocking is [Appendix F, "Running the suite in CI"][appendix-f]. The job also
+checks Jest's results, so that a suite file in which nothing ran fails it.
+
+The exclusion from the default build is a Jest project of its own
 under **`src/tck/`**, a sibling of the provider's `src/e2e/` rather than a child of it, reached only
 by that target: each provider's unit project ignores `/src/tck/`, and flagd's pre-existing `e2e`
 project no longer needs an ignore pattern at all, because the directory is no longer inside it.
