@@ -87,6 +87,11 @@ control-API document are **packaged with the library**: adoption needs no submod
 `eventTimeoutMs` is the knob that matters: set it to comfortably exceed your provider's worst-case
 detection latency, or the suite reports timeouts that are really impatience.
 
+A run has to execute the canonical set, so narrowing a suite's file fails it: `jest -t` on one
+scenario, and equally `-t` or `it.only` on a test of your own in the same file. Keep tests you want to
+run alone in another file. **A filter that matches nothing in the file cannot be detected**: Jest then
+runs no hooks, and the file is reported as skipped rather than failed.
+
 ### `runContainerizedProviderTck`
 
 Every `runProviderTck` option except `control`, which the suite builds, plus:

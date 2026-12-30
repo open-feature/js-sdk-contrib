@@ -128,7 +128,9 @@ export { CANONICAL_FLAGS_PATH, CONTROL_API_PATH } from './assets';
  *
  * Call it once at the top level of a `.spec.ts` file. Every scenario becomes a Jest test, so `-t`
  * selects one and failures name a scenario. A run narrowed that way fails, not having executed the
- * whole canonical set.
+ * whole canonical set, and so does `-t` or `it.only` aimed at a test of your own in the same file.
+ * One case cannot be detected: a filter that matches nothing in the file at all. Jest then runs no
+ * hooks, and reports the file as skipped rather than failed.
  *
  * ```ts
  * const control = new InProcessControl();
@@ -292,24 +294,25 @@ export function runProviderTck(options: TckOptions): void {
           misbound.join('\n  '),
       );
     }
+  });
 
-    afterAll(() => {
-      // The canonical set is the whole of a conformance claim, so a run that left part of it out has
-      // to fail. Extension scenarios are the adopter's to filter.
-      //
-      // Jest runs no hooks at all in a file where a filter matched nothing, so that case stays green
-      // with everything reported as skipped; nothing registered here can see it.
-      const canonical = plans.flatMap((plan, position) => (features[position].canonical ? plan : []));
-      const unexecuted = unexecutedScenarios(canonical, executed);
-      if (unexecuted.length) {
-        const expected = canonical.filter((scenario) => !scenario.missing.length).length;
-        throw new Error(
-          `tck [${options.name}]: ${unexecuted.length} of ${expected} canonical scenarios did not ` +
-            `run, so this run cannot support a conformance claim. If you filtered deliberately -- ` +
-            `'jest -t' while working on one scenario -- this failure is expected.\n  ` +
-            unexecuted.join('\n  '),
-        );
-      }
-    });
+  // Registered beside the describe rather than inside it, so that it also runs when a filter or an
+  // `it.only` selects nothing of the suite but something else in the file: Jest runs a block's hooks
+  // only if one of the block's tests runs, and the file is the block this one belongs to. Where
+  // nothing in the whole file runs, no hook does, and the file is reported as skipped.
+  afterAll(() => {
+    // The canonical set is the whole of a conformance claim, so a run that left part of it out has
+    // to fail. Extension scenarios are the adopter's to filter.
+    const canonical = plans.flatMap((plan, position) => (features[position].canonical ? plan : []));
+    const unexecuted = unexecutedScenarios(canonical, executed);
+    if (unexecuted.length) {
+      const expected = canonical.filter((scenario) => !scenario.missing.length).length;
+      throw new Error(
+        `tck [${options.name}]: ${unexecuted.length} of ${expected} canonical scenarios did not ` +
+          `run, so this run cannot support a conformance claim. If you filtered deliberately -- ` +
+          `'jest -t' while working on one scenario -- this failure is expected.\n  ` +
+          unexecuted.join('\n  '),
+      );
+    }
   });
 }

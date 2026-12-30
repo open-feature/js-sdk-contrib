@@ -8,4 +8,42 @@ describe('a suite run by Jest', () => {
     expect(output).toContain('initialize had not settled 200ms after the scenario ended');
     expect(status).toBe(1);
   }, 60_000);
+
+  describe('with a test of the adopter’s own in the same file', () => {
+    const incomplete = /tck \[[a-z-]+\]: (\d+) of \1 canonical scenarios did not run/;
+
+    it('fails when a filter selects only that test', () => {
+      const { status, output } = runJest(['fixtures/suites/withOwnTest.suite.ts'], '-t', 'own test');
+
+      expect(output).toMatch(incomplete);
+      expect(status).toBe(1);
+    }, 60_000);
+
+    it('fails when that test is focused with it.only', () => {
+      const { status, output } = runJest(['fixtures/suites/onlyOwnTest.suite.ts']);
+
+      expect(output).toMatch(incomplete);
+      expect(status).toBe(1);
+    }, 60_000);
+  });
+
+  describe('with several suite files in one process', () => {
+    const both = ['fixtures/suites/withOwnTest.suite.ts', 'fixtures/suites/second.suite.ts'];
+
+    it('passes when both run in full', () => {
+      const { status, output } = runJest(both);
+
+      expect(output).not.toContain('did not run');
+      expect(status).toBe(0);
+    }, 60_000);
+
+    it('fails only the file a filter cut into, a filter matching nothing in a file going unseen', () => {
+      const { status, output } = runJest(both, '-t', 'own test');
+
+      expect(output).toContain('tck [with-own-test]:');
+      expect(output).not.toContain('tck [second]:');
+      expect(output).toMatch(/Test Suites: 1 failed, 1 skipped/);
+      expect(status).toBe(1);
+    }, 60_000);
+  });
 });
