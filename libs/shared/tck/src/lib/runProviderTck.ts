@@ -59,7 +59,7 @@ function load(path: string, uri: string, tagFilter: string | undefined): ReturnT
   if (dropped.length) {
     throw new Error(
       `tck: ${uri} has tags that jest-cucumber drops (${dropped.join(', ')}), so they would gate nothing. It ` +
-        `drops those of a Rule: put them on the scenarios.`,
+        `drops, for example, those of a Rule. Put them where a scenario carries them, or remove them.`,
     );
   }
   return loadFeature(path, { tagFilter });

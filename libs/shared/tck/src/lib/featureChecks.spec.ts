@@ -113,6 +113,36 @@ describe('a tag jest-cucumber drops', () => {
     expect(droppedTags(kept)).toEqual([]);
   });
 
+  it('does not blame a Rule for the tags of an Examples block without rows', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tck-examples-'));
+    try {
+      writeFileSync(
+        join(dir, 'empty.feature'),
+        [
+          'Feature: Vendor',
+          '',
+          '  Scenario Outline: rows',
+          '    Given a <x> provider',
+          '',
+          '    Examples: some',
+          '      | x      |',
+          '      | stable |',
+          '',
+          '    @stale',
+          '    Examples: none yet',
+          '      | x |',
+        ].join('\n'),
+        'utf8',
+      );
+
+      expect(() => loadExtensionFeatures([dir], undefined)).toThrow(
+        'so they would gate nothing. It drops, for example, those of a Rule',
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('fails the loading of the feature that carries it', () => {
     const dir = mkdtempSync(join(tmpdir(), 'tck-rule-'));
     try {
