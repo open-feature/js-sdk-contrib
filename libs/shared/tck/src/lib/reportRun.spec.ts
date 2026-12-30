@@ -118,6 +118,14 @@ describe('the report of a run', () => {
     expect(standing.written?.knownDeviations).toEqual([{ scenario, summary: 'the fixture says so' }]);
   }, 60_000);
 
+  it('is not written for broken step definitions without a feature file, which leave no result', () => {
+    const { status, written, stream } = run('ownTests', 'own-tests', { TCK_OWN: 'unregistrable-alone' });
+
+    expect(status).toBe(1);
+    expect(written).toBeUndefined();
+    expect(stream).toBeUndefined();
+  }, 60_000);
+
   it.each([
     ['a partial run', 'second', 'second', ['-t', 'unknown flag']],
     ['a run of which a filter leaves nothing', 'withOwnTest', 'with-own-test', ['-t', 'own test']],
