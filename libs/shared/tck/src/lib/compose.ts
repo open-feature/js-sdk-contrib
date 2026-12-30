@@ -6,6 +6,7 @@ import { backendStart } from './backendStart';
 import { HttpControl } from './httpControl';
 import type { TckOptions } from './options';
 import { eventTimeout, readyTimeout } from './options';
+import { removeConformanceReport, reportDirectory } from './report';
 import { runProviderTck } from './runProviderTck';
 
 /** The Compose service the suite looks for unless told otherwise. */
@@ -407,6 +408,11 @@ export function checkOptions(options: ContainerizedTckOptions): void {
  * sharing a Compose file.
  */
 export function runContainerizedProviderTck(options: ContainerizedTckOptions): void {
+  // Before the options are checked: a run refused for them must not leave an earlier run's report.
+  const reportDir = reportDirectory();
+  if (reportDir && options.name) {
+    removeConformanceReport(reportDir, options.name);
+  }
   checkOptions(options);
 
   const {

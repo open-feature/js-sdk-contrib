@@ -168,6 +168,7 @@ describe('the report of a run', () => {
     ['a partial run', 'second', 'second', ['-t', 'unknown flag']],
     ['a run of which a filter leaves nothing', 'withOwnTest', 'with-own-test', ['-t', 'own test']],
     ['a run whose backend does not start', 'stackFails', 'stack-fails', []],
+    ['a containerised run whose options are refused', 'invalidStack', 'invalid-stack', []],
     ['a run in which no body of a canonical scenario ran', 'neverStarts', 'never-starts', []],
     ['a run whose assets are not those of the recorded revision', 'staleRevision', 'stale-revision', []],
   ])(
