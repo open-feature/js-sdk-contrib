@@ -126,7 +126,7 @@ async function startStableProvider(state: TckState): Promise<void> {
   state.client = OpenFeature.getClient(domain);
 }
 
-/** Registers a provider that cannot reach its backend, which is expected to fail registration. */
+/** Registers a provider that cannot reach its backend, without waiting for it to say so. */
 async function startUnavailableProvider(state: TckState): Promise<void> {
   if (!state.options.newUnavailableProvider) {
     throw new Error(
@@ -141,10 +141,11 @@ async function startUnavailableProvider(state: TckState): Promise<void> {
   state.provider = provider;
   const domain = domainFor(state.options);
 
-  // Registration is expected to reject, the provider being able to reach nothing. What the
-  // contract requires is an observable error state, which the scenario checks through the event
-  // and the client status, so swallowing it here keeps the scenario about the provider.
-  await OpenFeature.setProviderAndWait(domain, provider).catch(() => undefined);
+  // Not awaited: the scenario bounds how long the provider may take to report that it can reach
+  // nothing, and waiting here would spend that time before the bound starts. Registration itself is
+  // done when the call returns. Its rejection is expected, and the scenario reads the failure from
+  // the error event and the client status instead.
+  OpenFeature.setProviderAndWait(domain, provider).catch(() => undefined);
 
   state.client = OpenFeature.getClient(domain);
 }

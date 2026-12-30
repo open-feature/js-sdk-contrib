@@ -2,7 +2,7 @@ import type { StepDefinitions } from 'jest-cucumber';
 import { ProviderStatus, ServerProviderEvents } from '@openfeature/server-sdk';
 import type { EventDetails } from '@openfeature/server-sdk';
 import { asConnectionControl, unsupportedControl } from '../control';
-import { eventTimeout } from '../options';
+import { eventTimeout, readyTimeout } from '../options';
 import { EventRecorder } from '../state';
 import type { TckState } from '../state';
 
@@ -141,17 +141,23 @@ export const eventSteps =
       await connection.reconnect();
     });
 
-    then(/^the client should be in (ready|stale|error) state$/, (name: string) => {
-      // Checked after the corresponding event has been consumed, so no polling is needed: if the
-      // event arrived, the status the client reports is already current.
+    then(/^the client should be in (ready|stale|error) state$/, async (name: string) => {
       const expected = STATUS_BY_NAME[name];
       if (!expected) {
         throw new Error(`unknown provider status '${name}'`);
       }
 
-      const actual = state.requireClient().providerStatus;
-      if (actual !== expected) {
-        throw new Error(`client reports status '${actual}', expected '${expected}'`);
+      // Waited for rather than read once: the state can move on again between the event a step
+      // consumed and this one, a provider that recovers on its own being the ordinary case.
+      const client = state.requireClient();
+      const limit = readyTimeout(state.options);
+      const deadline = Date.now() + limit;
+
+      while (client.providerStatus !== expected) {
+        if (Date.now() >= deadline) {
+          throw new Error(`client reports status '${client.providerStatus}', expected '${expected}' within ${limit}ms`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
       }
     });
   };
