@@ -9,7 +9,7 @@ import { runProviderTck } from '../../src/lib/runProviderTck';
  * `TCK_FAULT` breaks the provider: `value` answers every boolean wrongly, `variant` drops the
  * variant, `unknown` answers a string flag it does not have with a value of its own. `TCK_DEVIATION` names what to record a known deviation for: a capability tag, or the title
  * of a basic scenario; `TCK_ISSUE` is where it is said to be tracked. `TCK_BACKEND_TYPE` has the
- * control state that as its backend type.
+ * control state that as its backend type. `TCK_UNWRITABLE` gives it a description no JSON can hold.
  */
 const control = new InProcessControl();
 const fault = process.env['TCK_FAULT'];
@@ -18,6 +18,9 @@ const issue = process.env['TCK_ISSUE'];
 const backendType = process.env['TCK_BACKEND_TYPE'];
 if (backendType) {
   Object.defineProperty(control, 'backendType', { value: backendType });
+}
+if (process.env['TCK_UNWRITABLE']) {
+  Object.defineProperty(control, 'description', { value: BigInt(1) });
 }
 const subject = deviation?.startsWith('@') ? (deviation as Capability) : { scenario: deviation ?? '' };
 

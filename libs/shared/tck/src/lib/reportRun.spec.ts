@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Envelope } from '@cucumber/messages';
@@ -143,6 +143,14 @@ describe('the report of a run', () => {
     expect(status).toBe(1);
     expect(written).toBeUndefined();
     expect(stream).toBeUndefined();
+  }, 60_000);
+
+  it('leaves no file behind where the report cannot be written', () => {
+    const { status, output } = run('claims', 'claims', { TCK_UNWRITABLE: '1' });
+
+    expect(status).toBe(1);
+    expect(output).toContain('tck [claims]: could not write the conformance report');
+    expect(readdirSync(dir)).toEqual([]);
   }, 60_000);
 
   it('refuses, before the run, a known deviation whose issue is no URI', () => {

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IdGenerator, TestStepResultStatus, version as messagesVersion } from '@cucumber/messages';
 import type { Capability } from './capability';
@@ -293,8 +293,9 @@ export function removeConformanceReport(dir: string, suiteName: string): void {
 }
 
 /**
- * Writes the two files: the results stream, then the envelope naming it and carrying its digest. In
- * that order, so an envelope never points at a file that is not there yet.
+ * Writes the two files: the results stream, then the envelope naming it and carrying its digest. Each
+ * is written beside its place and renamed into it, the envelope last, so a reader finds neither half a
+ * file nor an envelope naming results that are not there.
  *
  * A failure to write throws rather than being logged and ignored. CI that asked for a report and
  * silently did not get one is how a publishing pipeline ends up serving a stale result forever.
@@ -320,11 +321,18 @@ export function writeConformanceReport(
     },
   };
 
+  const beside = (path: string) => `${path}.${process.pid}.tmp`;
   try {
     mkdirSync(dir, { recursive: true });
-    writeFileSync(written.results, ndjson, 'utf8');
-    writeFileSync(written.report, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+    writeFileSync(beside(written.results), ndjson, 'utf8');
+    writeFileSync(beside(written.report), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+    renameSync(beside(written.results), written.results);
+    renameSync(beside(written.report), written.report);
   } catch (error) {
+    // The envelope comes last, so only the results can be in place by now.
+    rmSync(written.results, { force: true });
+    rmSync(beside(written.results), { force: true });
+    rmSync(beside(written.report), { force: true });
     throw new Error(
       `tck [${suiteName}]: could not write the conformance report to ${dir}: ` +
         `${error instanceof Error ? error.message : String(error)}`,
