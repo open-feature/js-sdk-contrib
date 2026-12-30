@@ -109,6 +109,8 @@ export function describeRun(run: {
   own: readonly Placed[];
   ownFailures: ReadonlyArray<unknown>;
   verdict: Verdict;
+  /** Whether any canonical scenario ran at all; where none did there is no result to give. */
+  ran: boolean;
 }): string {
   const { name, backendType, verdict, own } = run;
   const lists = capabilityLists(run.claimed);
@@ -119,7 +121,9 @@ export function describeRun(run: {
     entries.length ? [`  ${title}:`, ...entries.map((entry) => `    ${entry}`)] : [];
 
   return [
-    `tck [${name}]: conformance ${result(verdict.conformance)}, own tests ${ownResult}`,
+    run.ran
+      ? `tck [${name}]: conformance ${result(verdict.conformance)}, own tests ${ownResult}`
+      : `tck [${name}]: no result, no canonical scenario ran`,
     `  backend control: ${backendType}`,
     `  claimed: ${lists.claimed.join(', ') || 'nothing'}`,
     `  not claimed: ${lists.notClaimed.join(', ') || 'nothing'}`,

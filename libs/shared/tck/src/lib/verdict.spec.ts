@@ -149,3 +149,13 @@ describe('a known deviation naming a scenario that passes', () => {
     expect(status).toBe(0);
   }, 60_000);
 });
+
+describe('a run in which no canonical scenario ran', () => {
+  it('has no result, neither passed nor failed', () => {
+    const { status, output } = runJest(['fixtures/suites/neverStarts.suite.ts']);
+
+    expect(output).toContain('tck [never-starts]: no result, no canonical scenario ran');
+    expect(output).not.toMatch(/(conformance|own tests) (PASSED|FAILED)/);
+    expect(status).toBe(1);
+  }, 60_000);
+});

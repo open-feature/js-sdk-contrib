@@ -452,6 +452,7 @@ export function runProviderTck(options: TckOptions): void {
         own,
         ownFailures,
         verdict,
+        ran: placed.some(({ scenario }) => record.executed.has(scenario)),
       }),
     );
 

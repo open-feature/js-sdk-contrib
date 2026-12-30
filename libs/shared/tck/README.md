@@ -249,7 +249,8 @@ scenarios ran.
 **Some failures leave no result at all.** Where a run-integrity check fails or cannot be performed, a
 tag the library does not know on a canonical scenario, a reserved tag on any scenario, a capability
 that gates nothing, or a canonical feature that cannot be read or bound, the suite file fails while
-Jest collects it: nothing runs, neither result is printed, and nothing is reported.
+Jest collects it: nothing runs, neither result is printed, and nothing is reported. A run in which no
+canonical scenario ran, because the backend never started for instance, says "no result" as well.
 
 ## Running it
 
