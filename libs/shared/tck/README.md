@@ -304,7 +304,9 @@ reason the setting is worth more after a move than before.
 Set `TCK_REPORT_DIR` and each suite writes two files: an envelope at `<dir>/<name>.json`, conforming
 to the [report schema][report-schema] in the specification, and the results it points at, at
 `<dir>/<name>.ndjson`. Unset means no report, which is not an error; several suites in one run write
-their own pair each, so flagd's two resolvers do not collide. It is an environment variable rather
+their own pair each, so flagd's two resolvers do not collide. **Suite names must be unique** among the
+suites reporting into one directory, or one report replaces another; characters that do not belong in a
+file name become hyphens, so `a/b` and `a-b` are one name here. It is an environment variable rather
 than a `TckOptions` field so that emitting a report is a property of the _run_ rather than of the
 code: whoever wants one sets it, and no adopter changes a line to publish one.
 
