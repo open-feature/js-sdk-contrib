@@ -245,11 +245,11 @@ backend reset and capability gate. A directory is scanned **recursively** and or
 at each level, so the run is identical everywhere; paths resolve against the runner's working
 directory, so pass absolute ones.
 
-Three rules are enforced rather than documented, because the Java prototype let a same-named
-extension file _replace_ a canonical one and the suite went green having run the adopter's version:
-an extension feature may not take a canonical name (`errors`, `evaluation`, `events`, `lifecycle`,
-`metadata`) and belongs in a directory of its own; it may not live inside the canonical asset
-directory; and two may not share a **bare** name, since that is what attributes a scenario.
+A feature is identified by prefix and path, as Appendix F partitions them: `gherkin/errors.feature`
+for a canonical one, `extensions/` and the path under the directory you named for yours, so
+`extensions/evaluation.feature` is a second feature and replaces nothing. Refused, because it would
+run a scenario twice or leave two features indistinguishable: a file inside the canonical asset
+directory, one file named twice, and two files with the same path under `extensions/`.
 Canonical features load first and unconditionally, and jest-cucumber refuses a matcher that also
 matches a canonical step.
 

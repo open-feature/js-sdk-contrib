@@ -1,10 +1,24 @@
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+
+/** The prefix canonical features are identified under: their path in the spec's asset directory. */
+export const CANONICAL_PREFIX = 'gherkin';
+
+/** The reserved prefix an adopter's features are identified under, per Appendix F. */
+export const EXTENSION_PREFIX = 'extensions';
+
+/** The path of `file` under `root`, behind `prefix`, with forward slashes on every platform. */
+export function featureUri(prefix: string, root: string, file: string): string {
+  return `${prefix}/${relative(root, file).split(sep).join('/')}`;
+}
 
 /** One extension feature file, resolved and checked. */
 export interface ExtensionFeatureFile {
-  /** The bare file name without extension, which is what names the feature a scenario belongs to. */
-  feature: string;
+  /**
+   * What identifies the feature a scenario belongs to: `extensions/` and the file's path under the
+   * directory that named it, or its file name where the file was named itself.
+   */
+  uri: string;
   /** The absolute path it was found at. */
   path: string;
 }
@@ -55,31 +69,26 @@ function isInside(parent: string, child: string): boolean {
 }
 
 /**
- * Resolves the feature files an adopter contributed, and refuses any that could displace a canonical
- * one.
+ * Resolves the feature files an adopter contributed, and refuses any that could be taken for, or
+ * run beside, another one.
  *
  * Each path is either a directory -- every `.feature` file anywhere under it, in the stable order
  * {@link featureFiles} defines -- or a single `.feature` file.
  *
- * The refusals are the point of this function: an extension that displaces a canonical feature leaves
- * a green run that did not ask the questions it claims to have asked. Three rules make that
- * unrepresentable:
+ * A feature is identified by prefix and path, `extensions/` here against `gherkin/` for the
+ * canonical set, so an extension cannot displace a canonical feature whatever its file is called.
+ * What is left to refuse:
  *
  *   - an extension file may not live inside the canonical asset directory, which would run a
  *     canonical feature a second time and record two outcomes for one scenario;
- *   - an extension file may not be named after a canonical one, that name being what identifies the
- *     feature a scenario belongs to;
- *   - two extension files may not share a name either. The name is the bare file name, so this holds
- *     across subdirectories and the recursion above does not reintroduce the shadowing it makes
- *     newly reachable.
+ *   - two files may not end up with the same identity, as equally named files of two directories
+ *     would;
+ *   - one file may not be named twice, which would run it twice.
  */
-export function resolveExtensionFeatures(
-  paths: readonly string[],
-  canonicalDir: string,
-  canonicalNames: ReadonlySet<string>,
-): ExtensionFeatureFile[] {
+export function resolveExtensionFeatures(paths: readonly string[], canonicalDir: string): ExtensionFeatureFile[] {
   const canonicalRoot = resolve(canonicalDir);
   const claimed = new Map<string, string>();
+  const taken = new Set<string>();
   const resolved: ExtensionFeatureFile[] = [];
 
   for (const raw of paths) {
@@ -118,28 +127,24 @@ export function resolveExtensionFeatures(
         );
       }
 
-      const feature = basename(file, '.feature');
+      const uri = featureUri(EXTENSION_PREFIX, directory ? path : dirname(path), file);
+      const real = realpathSync(file);
 
-      if (canonicalNames.has(feature)) {
-        throw new Error(
-          `tck: the extension feature ${file} is named ${feature}.feature, which is the ` +
-            `name of a canonical feature. This name identifies the feature a scenario came from, ` +
-            `so the two would be indistinguishable and an adopter's scenario would be read as a ` +
-            `canonical one. Rename it, and keep extension features in a directory of their own -- ` +
-            `never one named after the canonical directory.`,
-        );
+      if (taken.has(real)) {
+        throw new Error(`tck: the extension feature ${file} is named twice, which would run it twice.`);
       }
 
-      const already = claimed.get(feature);
+      const already = claimed.get(uri);
       if (already) {
         throw new Error(
-          `tck: two extension features are named ${feature}.feature -- ${already} and ` +
-            `${file}. This name identifies a scenario's feature, so it has to be unique.`,
+          `tck: two extension features are at ${uri} -- ${already} and ${file}. This path identifies ` +
+            `a scenario's feature, so it has to be unique.`,
         );
       }
 
-      claimed.set(feature, file);
-      resolved.push({ feature, path: file });
+      taken.add(real);
+      claimed.set(uri, file);
+      resolved.push({ uri, path: file });
     }
   }
 

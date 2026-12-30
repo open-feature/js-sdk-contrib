@@ -120,9 +120,9 @@ export interface TckOptions {
    * directory, which is the test runner's and not your test file's, so pass absolute ones:
    * `join(__dirname, 'features')`.
    *
-   * **Extension features must be named differently from the canonical ones, and live in a directory
-   * of their own.** Both are enforced, so an extension can never shadow, replace or re-run a
-   * canonical scenario.
+   * A feature is identified by prefix and path, `extensions/` for yours and `gherkin/` for the
+   * canonical set, so yours cannot shadow or replace a canonical one whatever its file is called.
+   * Keep them in a directory of their own: naming a canonical file again is refused.
    *
    * The vocabulary is shared: an extension scenario can use every canonical step, and needs
    * {@link extensionSteps} only for the steps the canonical vocabulary has no word for.

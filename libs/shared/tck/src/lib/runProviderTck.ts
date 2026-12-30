@@ -1,4 +1,4 @@
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import type { StepDefinitions } from 'jest-cucumber';
 import { autoBindSteps, loadFeature } from 'jest-cucumber';
 import { OpenFeature } from '@openfeature/server-sdk';
@@ -7,7 +7,7 @@ import { adopterTagFilter, resolveAdopterTags } from './adopterTags';
 import { resolveAssetDir } from './assets';
 import type { Capability } from './capability';
 import { expiredReservations, unknownCapabilityTags } from './capability';
-import { featureFiles, resolveExtensionFeatures } from './extensions';
+import { CANONICAL_PREFIX, featureFiles, featureUri, resolveExtensionFeatures } from './extensions';
 import type { TckOptions } from './options';
 import { eventTimeout, readyTimeout, resolveCapabilities } from './options';
 import type { PlannedScenario } from './scenarioRunner';
@@ -21,9 +21,10 @@ import { registerSuiteUnderTest } from './underTest';
 /** The glob matching the canonical feature files packaged with this library. */
 export const FEATURES_GLOB = join(resolveAssetDir('features'), '*.feature');
 
-/** One feature file: its bare name, jest-cucumber's parse, and where it came from. */
+/** One feature file: its identity, jest-cucumber's parse, and where it came from. */
 export interface TckFeature {
-  feature: string;
+  /** Prefix and path, `gherkin/errors.feature` or `extensions/vendor.feature`; see Appendix F. */
+  uri: string;
   parsed: ReturnType<typeof loadFeature>;
   /**
    * Whether this file is part of the canonical conformance set; false for one an adopter supplied
@@ -36,14 +37,14 @@ export interface TckFeature {
 /**
  * The canonical feature files, loaded one at a time rather than through the glob.
  *
- * Per file, because a feature's bare name is what identifies the feature a scenario belongs to, and
+ * Per file, because a feature's path is what identifies the feature a scenario belongs to, and
  * `loadFeatures` does not say which file it parsed which feature from.
  */
 export function loadTckFeatures(tagFilter: string | undefined): TckFeature[] {
   const dir = resolveAssetDir('features');
 
   return featureFiles(dir).map((path) => ({
-    feature: basename(path, '.feature'),
+    uri: featureUri(CANONICAL_PREFIX, dir, path),
     parsed: loadFeature(path, { tagFilter }),
     canonical: true,
   }));
@@ -54,19 +55,16 @@ export function loadTckFeatures(tagFilter: string | undefined): TckFeature[] {
  *
  * The same loader and the same tag filter, so an extension scenario is gated by the capability
  * declaration exactly as a canonical one is; only the `canonical` flag differs.
- * `resolveExtensionFeatures` refuses anything that could be mistaken for a canonical feature before
- * a line of it is parsed.
+ * `resolveExtensionFeatures` identifies each under its own prefix, so none can be taken for a
+ * canonical one, and refuses a canonical file named again before a line of it is parsed.
  */
 export function loadExtensionFeatures(paths: readonly string[], tagFilter: string | undefined): TckFeature[] {
   if (!paths.length) {
     return [];
   }
 
-  const canonicalDir = resolveAssetDir('features');
-  const canonicalNames = new Set(featureFiles(canonicalDir).map((path) => basename(path, '.feature')));
-
-  return resolveExtensionFeatures(paths, canonicalDir, canonicalNames).map(({ feature, path }) => ({
-    feature,
+  return resolveExtensionFeatures(paths, resolveAssetDir('features')).map(({ uri, path }) => ({
+    uri,
     parsed: loadFeature(path, { tagFilter }),
     canonical: false,
   }));
@@ -215,7 +213,7 @@ export function runProviderTck(options: TckOptions): void {
     parsed.options.runner = scenarioRunner(parsed.title, plans[position], executed);
   });
 
-  const extensions = features.filter(({ canonical }) => !canonical).map(({ feature }) => feature);
+  const extensions = features.filter(({ canonical }) => !canonical).map(({ uri }) => uri);
 
   describe(`tck [${options.name}]`, () => {
     beforeAll(() => {
