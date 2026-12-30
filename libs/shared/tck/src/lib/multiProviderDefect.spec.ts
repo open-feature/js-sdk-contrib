@@ -2,12 +2,14 @@ import { ErrorCode, MultiProvider, OpenFeature } from '@openfeature/server-sdk';
 import { InProcessControl } from './inProcessControl';
 
 /**
- * Pins the defect that keeps `multiProvider.spec.ts` out of this project's run, so that it cannot
- * go away, or change, unnoticed: the SDK's `MultiProvider` replaces a child's error code with
- * `GENERAL`.
+ * The SDK's `MultiProvider` replaces a child's error code with `GENERAL`, so it cannot pass the
+ * basics. This is not a conformance run and does not pretend to be one: a self-test of the TCK uses a
+ * provider that passes the basics, and the defect is pinned here so that it cannot go away, or
+ * change, unnoticed.
  *
- * When this fails, the SDK has changed. If the child's code now arrives, delete this file and the
- * `testPathIgnorePatterns` entry in jest.config.ts, so the whole suite runs against it again.
+ * When this fails, the SDK has changed. If the child's code now arrives, the `MultiProvider` around
+ * one child can be run as a conformance self-test: every other difference from the child is a defect
+ * of delegation.
  *
  * @see https://github.com/open-feature/js-sdk/issues/1452
  */
