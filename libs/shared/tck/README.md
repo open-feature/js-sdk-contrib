@@ -331,6 +331,8 @@ carrying a `sha256` digest of it, so an envelope never names results that have m
 capability gate skipped — which is what makes Appendix F's rule checkable by a consumer rather than
 dependent on the runner's summary. A scenario of yours that a filter left out is `SKIPPED`; an
 extension file that does not load leaves no scenario behind, and shows in the verdict alone.
+A scenario whose preparation or teardown failed, or did not finish, is `FAILED` even where its body
+passed or never started; a failure of the suite's own teardown is in the stream's `testRunFinished`.
 
 ### Reading it
 

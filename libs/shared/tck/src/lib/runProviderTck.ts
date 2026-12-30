@@ -389,14 +389,48 @@ export function runProviderTck(options: TckOptions): void {
     parsed.options.runner = scenarioRunner(parsed.title, plans[position], record, !features[position].canonical);
   });
 
-  // A retry runs the hooks again, so a hook that failed once is remembered apart from the test.
+  // Which scenario is about to run, for the hooks around it: its body may never start. Told by the end
+  // of the test's name. Rows of one outline can share a name; they run in order, and a filter takes
+  // all of them or none.
+  const tests = plans.flatMap((plan, position) =>
+    plan
+      .filter((scenario) => scenario.broken || (!scenario.missing.length && !scenario.deselectedBecause))
+      .map((scenario) => ({ end: ` ${features[position].parsed.title} ${scenario.title}`, scenario })),
+  );
+  const entered = new Set<PlannedScenario>();
+  let entering: PlannedScenario | undefined;
+  const enter = (): void => {
+    const name = expect.getState().currentTestName ?? '';
+    entering = tests.find(({ end, scenario }) => !entered.has(scenario) && name.endsWith(end))?.scenario;
+    if (entering) {
+      entered.add(entering);
+    }
+  };
+
+  // A retry runs the hooks again, so a hook that failed once is remembered apart from the test. One
+  // Jest gives up on never throws, and is noticed at the next hook by still being under way.
   const hookFailures: HookFailure[] = [];
+  let underWay: (() => Omit<HookFailure, 'error'>) | undefined;
+  const noteUnfinished = (): void => {
+    if (underWay) {
+      hookFailures.push({ ...underWay(), error: new Error('it did not finish in time') });
+      underWay = undefined;
+    }
+  };
   const noting = (hook: () => Promise<void>) => async (): Promise<void> => {
+    noteUnfinished();
+    const scenario = () => entering;
+    const at = () => ({ own: record.own, scenario: scenario() });
+    underWay = at;
     try {
       await hook();
     } catch (error) {
-      hookFailures.push({ error, own: record.own, scenario: record.current });
+      hookFailures.push({ error, ...at() });
       throw error;
+    } finally {
+      if (underWay === at) {
+        underWay = undefined;
+      }
     }
   };
 
@@ -431,13 +465,15 @@ export function runProviderTck(options: TckOptions): void {
       );
     });
 
-    beforeEach(
-      noting(async () => {
+    beforeEach(() => {
+      noteUnfinished();
+      enter();
+      return noting(async () => {
         record.current = undefined;
         state.reset();
         await options.control.prepareScenario();
-      }),
-    );
+      })();
+    });
 
     afterEach(
       noting(async () => {
@@ -453,6 +489,7 @@ export function runProviderTck(options: TckOptions): void {
     afterAll(
       noting(async () => {
         // The suite's teardown is neither a scenario's nor the adopter's.
+        entering = undefined;
         record.current = undefined;
         record.own = false;
         // Registering a provider closes the one it replaces, so only the last scenario's is left
@@ -495,6 +532,7 @@ export function runProviderTck(options: TckOptions): void {
   // only if one of the block's tests runs, and the file is the block this one belongs to. Where
   // nothing in the whole file runs, no hook does, and the file is reported as skipped.
   afterAll(() => {
+    noteUnfinished();
     const place = (wanted: boolean): Placed[] =>
       plans.flatMap((plan, position) =>
         features[position].canonical === wanted
@@ -533,13 +571,16 @@ export function runProviderTck(options: TckOptions): void {
     );
 
     // Before the run is failed below: a run with a failed scenario gets a report, and a partial run
-    // or one with no result does not.
-    const unexecuted = unexecutedScenarios(canonical, record.executed);
-    if (reportDir && ran && !unexecuted.length && backendStart.failure === undefined) {
+    // or one with no result does not. A scenario a hook failed around was started and failed, whether
+    // or not its body ran.
+    const hooked = hookFailures.flatMap(({ scenario }) => (scenario ? [scenario] : []));
+    const partial = unexecutedScenarios(canonical, new Set([...record.executed, ...hooked])).length > 0;
+    if (reportDir && ran && !partial && backendStart.failure === undefined) {
       const results = conformanceResults({
         features: features.map(({ uri, source }, position) => ({ uri, source, scenarios: plans[position] })),
         record,
         verdict,
+        hookFailures,
         startedAt,
       });
       const written = writeConformanceReport(
@@ -585,6 +626,7 @@ export function runProviderTck(options: TckOptions): void {
     }
 
     const why: string[] = [];
+    const unexecuted = unexecutedScenarios(canonical, record.executed);
     if (unexecuted.length) {
       const expected = canonical.filter((scenario) => !scenario.missing.length).length;
       why.push(

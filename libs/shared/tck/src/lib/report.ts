@@ -12,7 +12,7 @@ import { SPEC_REVISION } from './revision';
 import type { PlannedScenario, RunRecord } from './scenarioRunner';
 import { skipReason } from './scenarioRunner';
 import { capabilityLists } from './verdict';
-import type { Verdict } from './verdict';
+import type { HookFailure, Verdict } from './verdict';
 import { ownVersion, packageVersion } from './versions';
 
 /**
@@ -224,7 +224,7 @@ export function pairPickles(
 }
 
 /** The outcome of one planned scenario, from what the run recorded. */
-function outcome(scenario: PlannedScenario, record: RunRecord): Outcome {
+function outcome(scenario: PlannedScenario, record: RunRecord, hookFailures: readonly HookFailure[]): Outcome {
   const times = record.times?.get(scenario);
   const failed = (message: string): Outcome => ({ status: TestStepResultStatus.FAILED, ...times, message });
   const skipped = (message: string): Outcome => ({ status: TestStepResultStatus.SKIPPED, message });
@@ -239,6 +239,11 @@ function outcome(scenario: PlannedScenario, record: RunRecord): Outcome {
   }
   if (scenario.missing.length || scenario.deselectedBecause) {
     return skipped(skipReason(scenario));
+  }
+  // The hooks are part of a scenario: one that failed around it failed it, whatever its body did.
+  const hook = hookFailures.find((failure) => failure.scenario === scenario);
+  if (hook) {
+    return failed(`a hook failed: ${String(hook.error)}`);
   }
   if (record.completed.has(scenario)) {
     return { status: TestStepResultStatus.PASSED, ...times };
@@ -258,21 +263,26 @@ export function conformanceResults(run: {
   features: readonly ReportedFeature[];
   record: RunRecord;
   verdict: Verdict;
+  hookFailures?: readonly HookFailure[];
   startedAt?: number;
 }): { ndjson: string; statusCounts: Record<string, number> } {
   const messages = new ConformanceMessages(IdGenerator.incrementing(), run.startedAt);
+  const hookFailures = run.hookFailures ?? [];
 
   for (const { uri, source, scenarios } of run.features) {
     const feature = readFeatureMessages(uri, source, messages.newId);
     messages.addFeature(feature);
     for (const { scenario, pickleId } of pairPickles(uri, scenarios, feature.planned)) {
-      messages.record(pickleId, outcome(scenario, run.record));
+      messages.record(pickleId, outcome(scenario, run.record, hookFailures));
     }
   }
 
   const success = !run.verdict.conformance.length && !run.verdict.own.length;
+  // A hook of the suite's own teardown has no scenario to be held against.
+  const unplaced = hookFailures.filter(({ scenario }) => !scenario);
+  const message = unplaced.map(({ error }) => `a hook failed: ${String(error)}`).join('; ');
 
-  return { ndjson: messages.ndjson({ success }), statusCounts: messages.statusCounts };
+  return { ndjson: messages.ndjson({ success, message }), statusCounts: messages.statusCounts };
 }
 
 /** Where a run's two files are. */

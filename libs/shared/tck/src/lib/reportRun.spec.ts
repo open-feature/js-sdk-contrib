@@ -61,6 +61,22 @@ describe('the report of a run', () => {
     expect(stream?.find((envelope) => envelope.testRunFinished)?.testRunFinished?.success).toBe(false);
   }, 60_000);
 
+  it.each([
+    ['the preparation of the backend fails', 'hook', 'a hook failed: Error: the backend did not reset'],
+    ['the teardown does not finish', 'teardown', 'a hook failed: Error: it did not finish in time'],
+  ])(
+    'holds against the scenario that %s',
+    (_what, fault, message) => {
+      const { status, written, stream } = run('retried', 'retried', { TCK_FAULT: fault });
+      const failed = (stream ?? []).filter((envelope) => envelope.testStepFinished?.testStepResult.status === 'FAILED');
+
+      expect(status).toBe(1);
+      expect(written?.verdict).toEqual({ conformance: 'failed' });
+      expect(failed.map((envelope) => envelope.testStepFinished?.testStepResult.message)).toEqual([message]);
+    },
+    60_000,
+  );
+
   it('says that own tests failed where an extension does not load', () => {
     const { written } = run('ownTests', 'own-tests', { TCK_OWN: 'unloadable' });
 
@@ -85,6 +101,7 @@ describe('the report of a run', () => {
     ['a partial run', 'second', 'second', ['-t', 'unknown flag']],
     ['a run of which a filter leaves nothing', 'withOwnTest', 'with-own-test', ['-t', 'own test']],
     ['a run whose backend does not start', 'stackFails', 'stack-fails', []],
+    ['a run in which no body of a canonical scenario ran', 'neverStarts', 'never-starts', []],
   ])(
     'is not written for %s, and the earlier one is removed',
     (_what, file, name, args) => {
