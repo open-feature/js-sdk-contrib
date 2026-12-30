@@ -254,6 +254,10 @@ Canonical features load first and unconditionally, and jest-cucumber refuses a m
 matches a canonical step. A reserved tag (`@caching`) on one of your scenarios fails it, there being
 nothing to declare for it: use a tag of your own.
 
+Two things jest-cucumber would get wrong without a word are refused while the suite is planned: a
+`Scenario Outline` whose later rows need another step definition than the first, the outline being
+bound from its first row only, and tags on a `Rule`, which are dropped and would gate nothing.
+
 A vendor step reaches the provider under test through the exported accessors, since it is registered
 under a suite-scoped domain the adopter never sees. **Building a client of your own instead resolves
 against a different provider** — one this suite never registered, so the step gets its default value

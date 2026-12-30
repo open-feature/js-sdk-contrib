@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { StepDefinitions } from 'jest-cucumber';
 import { autoBindSteps, loadFeature } from 'jest-cucumber';
@@ -8,6 +9,8 @@ import { resolveAssetDir } from './assets';
 import type { Capability } from './capability';
 import { expiredReservations, unknownCapabilityTags } from './capability';
 import { CANONICAL_PREFIX, featureFiles, featureUri, resolveExtensionFeatures } from './extensions';
+import { outlineStepProblems, recordingMatchers, taggedRules } from './featureChecks';
+import type { StepMatcher } from './featureChecks';
 import type { TckOptions } from './options';
 import { eventTimeout, readyTimeout, resolveCapabilities } from './options';
 import type { PlannedScenario } from './scenarioRunner';
@@ -43,11 +46,22 @@ export interface TckFeature {
 export function loadTckFeatures(tagFilter: string | undefined): TckFeature[] {
   const dir = resolveAssetDir('features');
 
-  return featureFiles(dir).map((path) => ({
-    uri: featureUri(CANONICAL_PREFIX, dir, path),
-    parsed: loadFeature(path, { tagFilter }),
-    canonical: true,
-  }));
+  return featureFiles(dir).map((path) => {
+    const uri = featureUri(CANONICAL_PREFIX, dir, path);
+    return { uri, parsed: load(path, uri, tagFilter), canonical: true };
+  });
+}
+
+/** Parses one feature file, refusing what jest-cucumber would silently drop from it. */
+function load(path: string, uri: string, tagFilter: string | undefined): ReturnType<typeof loadFeature> {
+  const rules = taggedRules(readFileSync(path, 'utf8'));
+  if (rules.length) {
+    throw new Error(
+      `tck: ${uri} tags a Rule (${rules.join(', ')}), and jest-cucumber drops those tags, so they would gate ` +
+        `nothing. Put them on the scenarios.`,
+    );
+  }
+  return loadFeature(path, { tagFilter });
 }
 
 /**
@@ -65,7 +79,7 @@ export function loadExtensionFeatures(paths: readonly string[], tagFilter: strin
 
   return resolveExtensionFeatures(paths, resolveAssetDir('features')).map(({ uri, path }) => ({
     uri,
-    parsed: loadFeature(path, { tagFilter }),
+    parsed: load(path, uri, tagFilter),
     canonical: false,
   }));
 }
@@ -258,10 +272,25 @@ export function runProviderTck(options: TckOptions): void {
 
     // One call, so canonical and extension steps are interchangeable. jest-cucumber rejects a step
     // text two definitions match, so an extension cannot quietly redefine a canonical step.
+    const matchers: StepMatcher[] = [];
     autoBindSteps(
       features.map(({ parsed }) => parsed),
-      [providerSteps(state), flagSteps(state), eventSteps(state), ...asList<StepDefinitions>(options.extensionSteps)],
+      [
+        providerSteps(state),
+        flagSteps(state),
+        eventSteps(state),
+        ...asList<StepDefinitions>(options.extensionSteps),
+      ].map((definitions) => recordingMatchers(definitions, matchers)),
     );
+
+    const misbound = outlineStepProblems(features, matchers);
+    if (misbound.length) {
+      throw new Error(
+        `tck [${options.name}]: jest-cucumber binds a Scenario Outline from its first example row only, so ` +
+          `these rows would run another step than their text says. Write a separate outline for them.\n  ` +
+          misbound.join('\n  '),
+      );
+    }
 
     afterAll(() => {
       // The canonical set is the whole of a conformance claim, so a run that left part of it out has
