@@ -24,11 +24,11 @@ runFlagdTck({
    * - Variants: flagd's evaluation response names the matched variant and the provider hands it back
    *   untouched. All eight rows pass.
    * - Targeting: all three scenarios pass.
-   * - DisabledFlags: flagd answers a disabled flag with the *type's* zero value, not the caller's —
-   *   the wire response for `disabled-integer-flag` is `{"value":"0","reason":"DISABLED",...}`. What
-   *   closes the gap is grpc-service.ts substituting the caller's default locally when the variant
-   *   is empty and the reason is DEFAULT or DISABLED. All four rows pass; without the substitution
-   *   three would have failed on the value alone.
+   * - DisabledFlags: flagd answers a disabled flag with neither value nor variant — the wire
+   *   response for `disabled-integer-flag` is `{"reason":"DISABLED","metadata":{}}` — which decodes
+   *   to the *type's* zero value, not the caller's default. What closes the gap is grpc-service.ts
+   *   returning the caller's default whenever no variant came back, whatever the reason. All four
+   *   rows pass; without the substitution three would have failed on the value alone.
    * - StandardReasons: all nine scenarios run and pass — STATIC for the four rule-less flags, ERROR
    *   for the unknown flag and the type mismatch, TARGETING_MATCH and DEFAULT for the targeting
    *   pair, DISABLED for the disabled flag.
