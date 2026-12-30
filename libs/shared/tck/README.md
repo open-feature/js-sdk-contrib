@@ -62,9 +62,9 @@ runProviderTck({
 Every scenario becomes a Jest test, so a failure names a scenario. The feature files, flag set and
 control-API document are **packaged with the library**: adoption needs no submodule.
 
-> **One suite per file.** jest-cucumber accumulates step definitions in module state, so a second
-> `runProviderTck` call in one file would make every step ambiguous. Two resolvers means two spec
-> files; the second call is refused.
+> **One suite per file.** An extension step reaches the suite of its file through
+> `clientUnderTest()`, so a second `runProviderTck` call in one file is refused. Two resolvers means
+> two spec files.
 
 ## Options
 
@@ -267,8 +267,10 @@ for a canonical one, `extensions/` and the path under the directory you named fo
 `extensions/evaluation.feature` is a second feature and replaces nothing. Refused, because it would
 run a scenario twice or leave two features indistinguishable: a file inside the canonical asset
 directory, one file named twice, and two files with the same path under `extensions/`.
-Canonical features load first and unconditionally, and jest-cucumber refuses a matcher that also
-matches a canonical step. A reserved tag (`@caching`) on one of your scenarios fails it, there being
+**Your scenarios are your own tests, apart from conformance.** The canonical ones are bound to the
+library's steps only, so nothing you define changes them, and what is wrong with yours fails yours and
+leaves them to run: a failing scenario, a step nobody defines, one that matches a canonical step and
+one of yours at once, a file that does not load. A reserved tag (`@caching`) on one of your scenarios fails it, there being
 nothing to declare for it: use a tag of your own.
 
 Two things jest-cucumber would get wrong without a word are refused while the suite is planned: a

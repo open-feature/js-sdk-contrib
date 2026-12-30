@@ -102,3 +102,33 @@ describe('a failure in a suite that retries', () => {
     expect(status).toBe(1);
   }, 60_000);
 });
+
+describe('a suite whose own tests are broken', () => {
+  const run = (own: string) => {
+    const result = runJest(['fixtures/suites/ownTests.suite.ts'], [], { TCK_OWN: own });
+    const canonical = result.tests.filter(
+      (test) => !test.ancestorTitles.includes('Own tests') && !test.title.includes('.feature'),
+    );
+    return { ...result, canonical, own: result.tests.filter((test) => !canonical.includes(test)) };
+  };
+
+  it.each([
+    ['failing', 'the own step failed'],
+    ['undefined', "no step definition matches 'a step nobody has defined'"],
+    ['unloadable', 'extensions/unloadable.feature has tags that jest-cucumber drops'],
+    ['redefining', "2 step definitions match 'a stable provider'"],
+  ])(
+    'fails the run where an extension is %s, the canonical scenarios passing all the same',
+    (own, reason) => {
+      const result = run(own);
+
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(reason);
+      expect(result.canonical.length).toBeGreaterThan(0);
+      expect(result.canonical.filter((test) => test.status === 'failed')).toEqual([]);
+      expect(result.canonical.filter((test) => test.status === 'passed').length).toBeGreaterThan(0);
+      expect(result.own.filter((test) => test.status === 'failed')).toHaveLength(1);
+    },
+    60_000,
+  );
+});

@@ -22,6 +22,11 @@ export interface PlannedScenario {
    */
   reserved: Capability[];
   /**
+   * Why its steps cannot be bound, which fails it. Only an extension scenario gets that far with one,
+   * a canonical one failing the whole run.
+   */
+  broken?: string;
+  /**
    * Why the adopter's own tag selection deselects this scenario, or `undefined` where it does not.
    *
    * Always `undefined` for a canonical scenario: the exemption is applied by withholding the
@@ -35,7 +40,7 @@ export interface PlannedScenario {
  * Works out, ahead of the run, exactly which scenarios jest-cucumber will define from a feature and
  * which of them the capability gate will skip.
  *
- * The order is load-bearing: `autoBindSteps` defines every plain scenario in file order and then
+ * The order is load-bearing: `bindFeature` defines every plain scenario in file order and then
  * every example of every outline, and the runner below relies on that to know which scenario it is
  * being handed. It asserts each title against the plan, so a change in jest-cucumber's behaviour
  * surfaces as a loud failure rather than a wrong skip reason.
@@ -110,8 +115,8 @@ type ScenarioAction = (...args: unknown[]) => void | Promise<void> | undefined;
  * `record` collects the scenarios whose body started, for {@link unexecutedScenarios}, and those that
  * failed: an attempt that failed stays failed, so a test Jest retries fails again.
  *
- * A scenario carrying a reserved tag is defined as a failing test, whether or not it would have been
- * skipped: it claims a capability nobody can declare, so it can neither pass nor be withheld.
+ * A scenario that cannot be bound, or carries a reserved tag, is defined as a failing test, whether or
+ * not it would have been skipped: it can neither pass nor be withheld.
  */
 export function scenarioRunner(
   featureTitle: string,
@@ -151,19 +156,26 @@ export function scenarioRunner(
     return scenario;
   };
 
-  const refuseReserved = (scenario: PlannedScenario): void => {
+  /** Defines the scenario as a failing test where it can neither run nor be skipped. */
+  const refused = (scenario: PlannedScenario): boolean => {
+    const reason = scenario.reserved.length
+      ? `'${scenario.title}' carries ${scenario.reserved.join(' ')}, which is reserved: no capability ` +
+        `can be declared for it, so nothing gates the scenario. Use a tag of your own.`
+      : scenario.broken && `'${scenario.title}' cannot be bound: ${scenario.broken}`;
+    if (!reason) {
+      return false;
+    }
+
     test(scenario.title, () => {
-      throw new Error(
-        `tck: '${scenario.title}' carries ${scenario.reserved.join(' ')}, which is reserved: no capability ` +
-          `can be declared for it, so nothing gates the scenario. Use a tag of your own.`,
-      );
+      record?.failures.set(scenario, reason);
+      throw new Error(`tck: ${reason}`);
     });
+    return true;
   };
 
   const testScenario = (title: string, action: ScenarioAction, timeout?: number): void => {
     const scenario = next(title);
-    if (scenario.reserved.length) {
-      refuseReserved(scenario);
+    if (refused(scenario)) {
       return;
     }
     test(
@@ -192,8 +204,7 @@ export function scenarioRunner(
 
   const skipScenario = (title: string, action: ScenarioAction, timeout?: number): void => {
     const scenario = next(title);
-    if (scenario.reserved.length) {
-      refuseReserved(scenario);
+    if (refused(scenario)) {
       return;
     }
 

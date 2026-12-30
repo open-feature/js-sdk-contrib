@@ -131,8 +131,7 @@ export interface TckOptions {
   /**
    * Step definitions for the vocabulary {@link extensionFeatures} adds.
    *
-   * jest-cucumber's own shape, bound in the same `autoBindSteps` call as the canonical steps, so an
-   * extension step and a canonical step are interchangeable within one scenario:
+   * jest-cucumber's own shape. Your scenarios can use every canonical step beside these:
    *
    * ```ts
    * const fractionalSteps: StepDefinitions = ({ given, then }) => {
@@ -143,8 +142,9 @@ export interface TckOptions {
    * };
    * ```
    *
-   * A step matcher that also matches a canonical step is rejected by jest-cucumber as ambiguous, so
-   * an extension cannot quietly redefine what a canonical step means.
+   * The canonical scenarios never see them, so a step of yours cannot change what a canonical one
+   * means. In your own scenarios, a step that matches both a canonical definition and one of yours,
+   * or none, fails that scenario.
    *
    * **Reach the provider under test with {@link clientUnderTest}**, not with a client of your own:
    * registering a second provider would put the step's question to something other than the provider

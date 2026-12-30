@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { StepDefinitions } from 'jest-cucumber';
-import { autoBindSteps, loadFeature } from 'jest-cucumber';
+import { loadFeature } from 'jest-cucumber';
 import { OpenFeature } from '@openfeature/server-sdk';
 import type { AdopterTagSelection } from './adopterTags';
 import { adopterTagFilter, resolveAdopterTags } from './adopterTags';
 import { resolveAssetDir } from './assets';
+import { bindFeature, bindingProblems, collectDefinitions } from './bind';
+import type { Definition } from './bind';
 import type { Capability } from './capability';
 import { expiredReservations, unknownCapabilityTags } from './capability';
 import {
@@ -15,8 +17,7 @@ import {
   untestableClaims,
 } from './claims';
 import { CANONICAL_PREFIX, featureFiles, featureUri, resolveExtensionFeatures } from './extensions';
-import { droppedTags, outlineStepProblems, recordingMatchers } from './featureChecks';
-import type { StepMatcher } from './featureChecks';
+import { droppedTags } from './featureChecks';
 import type { TckOptions } from './options';
 import { eventTimeout, readyTimeout, resolveCapabilities } from './options';
 import { endScenario } from './registration';
@@ -30,6 +31,12 @@ import { registerSuiteUnderTest } from './underTest';
 
 /** The glob matching the canonical feature files packaged with this library. */
 export const FEATURES_GLOB = join(resolveAssetDir('features'), '*.feature');
+
+/** Something of the adopter's own that could not be loaded. */
+export interface OwnFailure {
+  what: string;
+  error: unknown;
+}
 
 /** One feature file: its identity, jest-cucumber's parse, and where it came from. */
 export interface TckFeature {
@@ -79,16 +86,32 @@ function load(path: string, uri: string, tagFilter: string | undefined): ReturnT
  * `resolveExtensionFeatures` identifies each under its own prefix, so none can be taken for a
  * canonical one, and refuses a canonical file named again before a line of it is parsed.
  */
-export function loadExtensionFeatures(paths: readonly string[], tagFilter: string | undefined): TckFeature[] {
+export function loadExtensionFeatures(
+  paths: readonly string[],
+  tagFilter: string | undefined,
+  failures?: OwnFailure[],
+): TckFeature[] {
   if (!paths.length) {
     return [];
   }
 
-  return resolveExtensionFeatures(paths, resolveAssetDir('features')).map(({ uri, path }) => ({
-    uri,
-    parsed: load(path, uri, tagFilter),
-    canonical: false,
-  }));
+  // Thrown where nobody collects, and otherwise kept per file, so that one broken file does not take
+  // the others with it.
+  const attempt = <T>(what: string, load: () => T[]): T[] => {
+    try {
+      return load();
+    } catch (error) {
+      if (!failures) {
+        throw error;
+      }
+      failures.push({ what, error });
+      return [];
+    }
+  };
+
+  return attempt('extensionFeatures', () => resolveExtensionFeatures(paths, resolveAssetDir('features'))).flatMap(
+    ({ uri, path }) => attempt(uri, () => [{ uri, parsed: load(path, uri, tagFilter), canonical: false }]),
+  );
 }
 
 /**
@@ -149,8 +172,8 @@ export { CANONICAL_FLAGS_PATH, CONTROL_API_PATH } from './assets';
  * });
  * ```
  *
- * One suite per file. jest-cucumber accumulates step definitions in module state, so two calls in
- * the same file would register the vocabulary twice and every step would report as ambiguous.
+ * One suite per file: an extension step reaches the suite of its file through
+ * {@link clientUnderTest}, so a second call is refused.
  */
 export function runProviderTck(options: TckOptions): void {
   const { declared, undeclared, knownDeviations } = resolveCapabilities(options);
@@ -169,8 +192,7 @@ export function runProviderTck(options: TckOptions): void {
   // backstop, never the thing that should fire.
   jest.setTimeout(3 * (eventTimeout(options) + readyTimeout(options)));
 
-  // Before anything else observable happens, so a second call in the same file is refused with a
-  // message rather than by jest-cucumber reporting every step as ambiguous.
+  // Before anything else observable happens, so a second call in the same file is refused at once.
   registerSuiteUnderTest(state);
 
   // Excluding an undeclared capability marks its scenarios `skippedViaTagFilter`, which
@@ -185,16 +207,45 @@ export function runProviderTck(options: TckOptions): void {
   const adopterFilter = adopterTagFilter(adopterTags);
   const extensionTagFilter = [tagFilter, adopterFilter].filter(Boolean).join(' and ') || undefined;
 
+  // What is wrong with the adopter's own files fails the own tests and leaves the canonical scenarios
+  // to run.
+  const ownFailures: OwnFailure[] = [];
+
   // The canonical set first and always, then whatever the adopter added, so no wiring mistake can
   // leave a canonical feature out.
   const features = [
     ...loadTckFeatures(tagFilter),
-    ...loadExtensionFeatures(asList(options.extensionFeatures), extensionTagFilter),
+    ...loadExtensionFeatures(asList(options.extensionFeatures), extensionTagFilter, ownFailures),
   ];
 
   // jest-cucumber accepts a runner to make its test/test.skip calls through, and that is the only
   // seam reaching a Scenario Outline's example rows -- `scenarioNameTemplate` does not.
   const plans = planFeatures(features, declared, adopterTags);
+
+  const canonicalDefinitions = collectDefinitions([providerSteps(state), flagSteps(state), eventSteps(state)]);
+  const ownDefinitions: Definition[] = [...canonicalDefinitions];
+  try {
+    ownDefinitions.push(...collectDefinitions(asList<StepDefinitions>(options.extensionSteps)));
+  } catch (error) {
+    ownFailures.push({ what: 'extensionSteps', error });
+  }
+
+  // An outline row that needs another definition than the first, or a step without exactly one, fails
+  // the run where it is canonical and that scenario where it is the adopter's.
+  const problems = new Map<TckFeature['parsed'], Map<string, string>>();
+  features.forEach(({ uri, parsed, canonical: isCanonical }, position) => {
+    const found = bindingProblems(uri, parsed, isCanonical ? canonicalDefinitions : ownDefinitions);
+    if (isCanonical && found.size) {
+      throw new Error(
+        `tck [${options.name}]: ${uri} cannot be bound to the library's steps: ` +
+          [...found].map(([title, problem]) => `'${title}': ${problem}`).join('; '),
+      );
+    }
+    problems.set(parsed, found);
+    for (const scenario of plans[position]) {
+      scenario.broken = found.get(scenario.title);
+    }
+  });
 
   // Checked against the features that actually ran, because which capabilities are reserved is
   // recorded here but decided upstream. Canonical only: an adopter's own feature reaching for a
@@ -320,26 +371,24 @@ export function runProviderTck(options: TckOptions): void {
       }),
     );
 
-    // One call, so canonical and extension steps are interchangeable. jest-cucumber rejects a step
-    // text two definitions match, so an extension cannot quietly redefine a canonical step.
-    const matchers: StepMatcher[] = [];
-    autoBindSteps(
-      features.map(({ parsed }) => parsed),
-      [
-        providerSteps(state),
-        flagSteps(state),
-        eventSteps(state),
-        ...asList<StepDefinitions>(options.extensionSteps),
-      ].map((definitions) => recordingMatchers(definitions, matchers)),
-    );
+    // Canonical scenarios are bound to the library's definitions only. An adopter's own can use
+    // those and their own, and nothing they define reaches into a canonical step.
+    features.forEach(({ parsed, canonical: isCanonical }) => {
+      const definitions = isCanonical ? canonicalDefinitions : ownDefinitions;
+      try {
+        bindFeature(parsed, definitions, problems.get(parsed) ?? new Map());
+      } catch (error) {
+        if (isCanonical) {
+          throw error;
+        }
+        ownFailures.push({ what: parsed.title, error });
+      }
+    });
 
-    const misbound = outlineStepProblems(features, matchers);
-    if (misbound.length) {
-      throw new Error(
-        `tck [${options.name}]: jest-cucumber binds a Scenario Outline from its first example row only, so ` +
-          `these rows would run another step than their text says. Write a separate outline for them.\n  ` +
-          misbound.join('\n  '),
-      );
+    for (const { what, error } of ownFailures) {
+      test(`${what} does not load`, () => {
+        throw error;
+      });
     }
   });
 

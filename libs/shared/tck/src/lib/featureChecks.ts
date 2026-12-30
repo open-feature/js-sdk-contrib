@@ -1,5 +1,5 @@
 import { parseFeature } from 'jest-cucumber';
-import type { loadFeature, StepDefinitions } from 'jest-cucumber';
+import type { loadFeature } from 'jest-cucumber';
 
 /**
  * Checks for the two things jest-cucumber gets wrong without saying so, run while a suite is
@@ -10,28 +10,6 @@ type ParsedFeature = ReturnType<typeof loadFeature>;
 
 /** What a step definition matches on. */
 export type StepMatcher = string | RegExp;
-
-/** The definitions, with every matcher they register collected in `into` as well. */
-export function recordingMatchers(definitions: StepDefinitions, into: StepMatcher[]): StepDefinitions {
-  return (helpers) => {
-    const recording =
-      (register: typeof helpers.given): typeof helpers.given =>
-      (matcher, body) => {
-        into.push(matcher);
-        register(matcher, body);
-      };
-
-    definitions({
-      ...helpers,
-      defineStep: recording(helpers.defineStep),
-      given: recording(helpers.given),
-      when: recording(helpers.when),
-      then: recording(helpers.then),
-      and: recording(helpers.and),
-      but: recording(helpers.but),
-    });
-  };
-}
 
 /** The matchers a step text matches, compared the way jest-cucumber compares them. */
 function matching(stepText: string, matchers: readonly StepMatcher[]): StepMatcher[] {

@@ -4,9 +4,9 @@ import type { TckState } from './state';
 /**
  * The suite running in this module registry, or `undefined` before `runProviderTck` has been called.
  *
- * Module scope is the right scope: jest-cucumber binds step definitions as module-level closures,
- * so an extension step has module scope and nothing else to close over, and Jest gives every test
- * file its own module registry. "The suite in this module" is therefore "the suite in this file", and
+ * Module scope is the right scope: step definitions are module-level closures, so an extension step
+ * has module scope and nothing else to close over, and Jest gives every test file its own module
+ * registry. "The suite in this module" is therefore "the suite in this file", and
  * a second suite in the same file is refused below rather than allowed to overwrite the first.
  */
 let current: TckState | undefined;
@@ -20,10 +20,8 @@ let current: TckState | undefined;
 export function registerSuiteUnderTest(state: TckState): void {
   if (current && current !== state) {
     throw new Error(
-      'tck: runProviderTck was called twice in one file. jest-cucumber accumulates step ' +
-        'definitions in module state, so the second call registers the whole vocabulary again and ' +
-        'every step reports as ambiguous; clientUnderTest() would also have to choose between two ' +
-        'suites. Put each suite in its own .spec.ts file -- two resolvers means two files.',
+      'tck: runProviderTck was called twice in one file. clientUnderTest() would have to choose ' +
+        'between two suites. Put each suite in its own .spec.ts file -- two resolvers means two files.',
     );
   }
   current = state;

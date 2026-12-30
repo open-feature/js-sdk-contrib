@@ -2,23 +2,20 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseFeature } from 'jest-cucumber';
-import { droppedTags, outlineStepProblems, recordingMatchers } from './featureChecks';
+import { collectDefinitions } from './bind';
+import { droppedTags, outlineStepProblems } from './featureChecks';
 import type { StepMatcher } from './featureChecks';
 import { loadExtensionFeatures, loadTckFeatures } from './runProviderTck';
 import type { TckState } from './state';
 import { eventSteps } from './steps/eventSteps';
 import { flagSteps } from './steps/flagSteps';
 import { providerSteps } from './steps/providerSteps';
-import { bindSteps, stateUnderTest } from './steps/stepHarness.testkit';
+import { stateUnderTest } from './steps/stepHarness.testkit';
 
 /** The canonical vocabulary's matchers, collected as the harness collects them. */
 function canonicalMatchers(): StepMatcher[] {
-  const matchers: StepMatcher[] = [];
   const state: TckState = stateUnderTest();
-  for (const steps of [providerSteps(state), flagSteps(state), eventSteps(state)]) {
-    bindSteps(recordingMatchers(steps, matchers));
-  }
-  return matchers;
+  return collectDefinitions([providerSteps(state), flagSteps(state), eventSteps(state)]).map(({ matcher }) => matcher);
 }
 
 const outline = (step: string, ...rows: string[]) => ({

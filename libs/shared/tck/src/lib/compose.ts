@@ -400,8 +400,8 @@ export function checkOptions(options: ContainerizedTckOptions): void {
  * `runProviderTck` remains the path for a provider with **no** backend, which supplies its own
  * {@link BackendControl}.
  *
- * One suite per file, for the same reason as {@link runProviderTck}: jest-cucumber accumulates step
- * definitions in module state. Two resolvers means two files sharing a Compose file.
+ * One suite per file, for the same reason as {@link runProviderTck}. Two resolvers means two files
+ * sharing a Compose file.
  */
 export function runContainerizedProviderTck(options: ContainerizedTckOptions): void {
   checkOptions(options);
