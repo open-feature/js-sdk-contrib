@@ -101,6 +101,15 @@ describe('the report of a run', () => {
     60_000,
   );
 
+  it('holds a teardown that did not finish against its own scenario, not the next feature’s', () => {
+    // The last canonical scenario of this suite, so that what comes next is an extension feature.
+    const last = 'A provider identifies itself by name';
+    const { output, written } = run('ownTests', 'own-tests', { TCK_OWN: 'passing', TCK_HANG_TEARDOWN: last });
+
+    expect(output).toContain('tck [own-tests]: conformance FAILED, own tests PASSED');
+    expect(written?.conformance).toBe('failed');
+  }, 60_000);
+
   it('says nothing of the own tests, which fail the command all the same', () => {
     const { status, output, written, stream } = run('ownTests', 'own-tests', { TCK_OWN: 'failing' });
 

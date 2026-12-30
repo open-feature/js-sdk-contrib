@@ -418,25 +418,28 @@ export function runProviderTck(options: TckOptions): void {
   // A retry runs the hooks again, so a hook that failed once is remembered apart from the test. One
   // Jest gives up on never throws, and is noticed at the next hook by still being under way.
   const hookFailures: HookFailure[] = [];
-  let underWay: (() => Omit<HookFailure, 'error'>) | undefined;
+  let underWay: Omit<HookFailure, 'error'> | undefined;
   const noteUnfinished = (): void => {
     if (underWay) {
-      hookFailures.push({ ...underWay(), error: new Error('it did not finish in time') });
+      hookFailures.push({ ...underWay, error: new Error('it did not finish in time') });
       underWay = undefined;
     }
   };
   const noting = (hook: () => Promise<void>) => async (): Promise<void> => {
     noteUnfinished();
-    const scenario = () => entering;
-    const at = () => ({ own: record.own, scenario: scenario() });
-    underWay = at;
+    // Taken as the hook starts: once Jest has given up on it, these are about what runs next.
+    const started = { own: record.own, scenario: entering };
+    underWay = started;
     try {
       await hook();
     } catch (error) {
-      hookFailures.push({ error, ...at() });
+      // One that fails after Jest gave up on it has been noted already.
+      if (underWay === started) {
+        hookFailures.push({ error, ...started });
+      }
       throw error;
     } finally {
-      if (underWay === at) {
+      if (underWay === started) {
         underWay = undefined;
       }
     }
@@ -502,17 +505,15 @@ export function runProviderTck(options: TckOptions): void {
       }),
     );
 
-    afterAll(
-      noting(async () => {
-        // The suite's teardown is neither a scenario's nor the adopter's.
-        entering = undefined;
-        record.current = undefined;
-        record.own = false;
-        // Registering a provider closes the one it replaces, so only the last scenario's is left
-        // open; clearing the domain matters for a provider holding a network connection.
-        await OpenFeature.clearProviders();
-      }),
-    );
+    afterAll(() => {
+      // The suite's teardown is neither a scenario's nor the adopter's.
+      entering = undefined;
+      record.current = undefined;
+      record.own = false;
+      // Registering a provider closes the one it replaces, so only the last scenario's is left
+      // open; clearing the domain matters for a provider holding a network connection.
+      return noting(() => OpenFeature.clearProviders())();
+    });
 
     // Canonical scenarios are bound to the library's definitions only. An adopter's own can use
     // those and their own, and nothing they define reaches into a canonical step.
