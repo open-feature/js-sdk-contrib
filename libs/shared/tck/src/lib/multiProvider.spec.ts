@@ -17,7 +17,8 @@ import { runProviderTck } from './runProviderTck';
  * builds an `ErrorWithCode` carrying the real code and `constructAggregateError` wraps it in an
  * `AggregateError extends GeneralError`, so it survives only inside `originalErrors[].error.code`,
  * which nothing reads. Everything else survives delegation intact. Kept rather than deleted because
- * it is the regression test: re-enabling it is deleting one line of jest.config.ts.
+ * it is the regression test: re-enabling it is deleting one line of jest.config.ts. Until then
+ * multiProviderDefect.spec.ts pins the defect. See https://github.com/open-feature/js-sdk/issues/1452.
  */
 const control = new InProcessControl();
 
