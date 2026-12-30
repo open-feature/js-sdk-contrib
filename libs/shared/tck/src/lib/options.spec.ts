@@ -189,7 +189,6 @@ describe('the @targeting capability', () => {
     // The mirror of the reserved rule: a deviation needs a scenario for the gap to be against.
     const { knownDeviations } = resolveCapabilities(
       optionsFor({
-        capabilities: [Capability.Targeting],
         knownDeviations: [KnownDeviation.untracked(Capability.Targeting, 'the context is dropped below the transport')],
       }),
     );
@@ -408,26 +407,42 @@ describe('a known deviation', () => {
     expect(deviation).toEqual({ capability: Capability.Lifecycle, summary: 'shutdown does not clear the latch' });
   });
 
-  it('records a gap against a mandatory scenario, which belongs to no capability', () => {
-    const deviation = KnownDeviation.untracked(undefined, 'resolves missing-flag as a default rather than an error');
-
-    expect('capability' in deviation).toBe(false);
-    expect(deviation.summary).toMatch(/missing-flag/);
-  });
-
-  it('rides alongside the capability it concerns, rather than replacing the declaration', () => {
-    // Withdrawing @lifecycle would replace a failing scenario with a skip and make a defect look
-    // deliberate; declaring both leaves the scenario running.
-    const { declared, knownDeviations } = resolveCapabilities(
-      optionsFor({
-        capabilities: [Capability.Lifecycle],
-        knownDeviations: [KnownDeviation.untracked(Capability.Lifecycle, 'shutdown does not clear the latch')],
-      }),
+  it('names a failing basic scenario, which belongs to no capability', () => {
+    const deviation = KnownDeviation.untracked(
+      { scenario: 'An unknown flag key returns the code default' },
+      'resolves missing-flag as a default rather than an error',
     );
 
-    expect(declared.has(Capability.Lifecycle)).toBe(true);
+    expect(deviation).toEqual({
+      scenario: 'An unknown flag key returns the code default',
+      summary: 'resolves missing-flag as a default rather than an error',
+    });
+  });
+
+  it('explains a capability the suite does not claim', () => {
+    const { declared, knownDeviations } = resolveCapabilities(
+      optionsFor({ knownDeviations: [KnownDeviation.untracked(Capability.Lifecycle, 'shutdown keeps the latch')] }),
+    );
+
+    expect(declared.has(Capability.Lifecycle)).toBe(false);
     expect(knownDeviations).toHaveLength(1);
-    expect(knownDeviations[0].capability).toBe(Capability.Lifecycle);
+  });
+
+  it('refuses one naming a claimed capability, which has to pass and can have nothing to explain', () => {
+    expect(() =>
+      resolveCapabilities(
+        optionsFor({
+          capabilities: [Capability.Lifecycle],
+          knownDeviations: [KnownDeviation.untracked(Capability.Lifecycle, 'shutdown keeps the latch')],
+        }),
+      ),
+    ).toThrow(/knownDeviations names @lifecycle, which capabilities claims/);
+  });
+
+  it('refuses one that names neither a capability nor a scenario', () => {
+    expect(() => resolveCapabilities(optionsFor({ knownDeviations: [{ summary: 'something is off' }] }))).toThrow(
+      /names neither a capability nor a basic scenario/,
+    );
   });
 
   it('is empty, not undefined, when a suite declares none', () => {

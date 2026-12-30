@@ -1,5 +1,5 @@
 import { Capability, DECLARABLE_CAPABILITIES } from './capability';
-import { capabilitiesGatingNothing, untestableClaims } from './claims';
+import { capabilitiesGatingNothing, unknownDeviationScenarios, untestableClaims } from './claims';
 import { loadTckFeatures } from './runProviderTck';
 import { planScenarios } from './scenarioRunner';
 import { runJest } from './suiteRun.testkit';
@@ -55,5 +55,19 @@ describe('a declarable capability that gates no canonical scenario', () => {
     const without = planned([]).filter((scenario) => !scenario.tags.includes(Capability.Object));
 
     expect(capabilitiesGatingNothing(without)).toEqual([Capability.Object]);
+  });
+});
+
+describe('a known deviation that names a scenario', () => {
+  const named = (scenario: string) => unknownDeviationScenarios(planned([]), [{ scenario, summary: 's' }]);
+
+  it('has to name a basic scenario, an outline by its title', () => {
+    expect(named('Resolve values')).toEqual([]);
+    expect(named('A provider identifies itself by name')).toEqual([]);
+  });
+
+  it('is refused for a name no scenario has, or one a capability gates', () => {
+    expect(named('No such scenario')).toEqual(['No such scenario']);
+    expect(named('Resolve a structured value')).toEqual(['Resolve a structured value']);
   });
 });

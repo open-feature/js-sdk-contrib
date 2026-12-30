@@ -1,21 +1,23 @@
 import type { Capability } from './capability';
 
 /**
- * A gap the provider is known to have against something the specification does not treat as optional.
+ * A defect the provider is known to have: something it is required to do and does not.
  *
- * **An entry says: this provider fails to do something it is required to do.** Which shape to reach
- * for — capability declared and the scenario left failing, or capability withheld and the scenarios
- * skipped — is
- * [Appendix F, "Rules for declaring"](https://github.com/open-feature/spec/blob/main/specification/appendix-f-provider-conformance.md).
- * The TCK cannot infer it: from the outside, a capability withheld by choice and one withheld because
- * it is broken are the same absence.
+ * It explains one of two things a run shows. A **capability the suite does not claim**, so that a
+ * reader can tell the defect from a design choice. Or a **basic scenario that fails**, which the
+ * deviation then names. It is shown in the output and never changes a result: a run with a failing
+ * basic scenario still fails, and a claimed capability has to pass, so naming one is a configuration
+ * error. Where the specification permits the choice, leaving the capability unclaimed is the whole
+ * report. A flag missing from the test backend is not a defect of the provider either.
  *
- * The field names are Java's rather than paraphrases, so two languages' reports of the same defect
- * are comparable without a translation table.
+ * @see https://github.com/open-feature/spec/blob/main/specification/appendix-f-provider-conformance.md
  */
 export interface KnownDeviation {
-  /** The capability tag the deviation concerns, absent when it maps to none. */
+  /** The unclaimed capability the defect keeps the provider from claiming. */
   readonly capability?: Capability;
+
+  /** The title of the failing basic scenario it explains; a Scenario Outline's covers its rows. */
+  readonly scenario?: string;
 
   /** Where the gap is tracked, absent when it is not tracked anywhere. */
   readonly issue?: string;
@@ -25,6 +27,14 @@ export interface KnownDeviation {
    * summary is worth less than the bare skip or failure it accompanies.
    */
   readonly summary: string;
+}
+
+/** What a deviation is about: an unclaimed capability, or a failing basic scenario by its title. */
+export type DeviationSubject = Capability | { scenario: string };
+
+/** The part of a deviation that says what it is about. */
+function about(subject: DeviationSubject): Pick<KnownDeviation, 'capability' | 'scenario'> {
+  return typeof subject === 'string' ? { capability: subject } : { scenario: subject.scenario };
 }
 
 /**
@@ -38,23 +48,23 @@ export const KnownDeviation = {
   /**
    * Records a deviation that is tracked somewhere.
    *
-   * @param capability the capability the gap concerns, or `undefined` against a mandatory scenario
+   * @param subject the unclaimed capability, or `{ scenario }` for a failing basic scenario
    * @param issue a URI where the gap is tracked
    * @param summary what the gap is
    */
-  tracked(capability: Capability | undefined, issue: string, summary: string): KnownDeviation {
-    return Object.freeze({ ...(capability ? { capability } : {}), issue, summary });
+  tracked(subject: DeviationSubject, issue: string, summary: string): KnownDeviation {
+    return Object.freeze({ ...about(subject), issue, summary });
   },
 
   /**
    * Records a deviation that is not tracked anywhere yet. Worth declaring even so, because naming
-   * the defect is what separates it from a capability the provider chose to withhold. Prefer
+   * the defect is what separates it from a capability the provider chose not to claim. Prefer
    * {@link KnownDeviation.tracked} as soon as there is an issue to point at.
    *
-   * @param capability the capability the gap concerns, or `undefined` against a mandatory scenario
+   * @param subject the unclaimed capability, or `{ scenario }` for a failing basic scenario
    * @param summary what the gap is
    */
-  untracked(capability: Capability | undefined, summary: string): KnownDeviation {
-    return Object.freeze({ ...(capability ? { capability } : {}), summary });
+  untracked(subject: DeviationSubject, summary: string): KnownDeviation {
+    return Object.freeze({ ...about(subject), summary });
   },
 } as const;

@@ -40,6 +40,7 @@ export {
 } from './lib/control';
 export type { BackendControl, BackendType, ConfigurationControl, ConnectionControl } from './lib/control';
 export { KnownDeviation } from './lib/deviation';
+export type { DeviationSubject } from './lib/deviation';
 export { CHANGING_BASELINE, CHANGING_CHANGED, CHANGING_FLAG_KEY, canonicalFlagSet } from './lib/flags';
 export type { FlagConfiguration } from './lib/flags';
 export { DEFAULT_BACKEND_CONFIGURATION, DEFAULT_CONTROL_TIMEOUT_MS, HttpControl } from './lib/httpControl';

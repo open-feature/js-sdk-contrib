@@ -1,5 +1,6 @@
 import type { Capability } from './capability';
-import { DECLARABLE_CAPABILITIES, isInexpressible } from './capability';
+import { capabilityForTag, DECLARABLE_CAPABILITIES, isInexpressible } from './capability';
+import type { KnownDeviation } from './deviation';
 import type { PlannedScenario } from './scenarioRunner';
 
 /**
@@ -56,4 +57,18 @@ export function describeUntestableClaim({ capability, add }: UntestableClaim): s
  */
 export function capabilitiesGatingNothing(canonical: readonly PlannedScenario[]): Capability[] {
   return DECLARABLE_CAPABILITIES.filter((capability) => !canonical.some(({ tags }) => tags.includes(capability)));
+}
+
+/**
+ * The scenarios known deviations name that are no basic scenario: none of them has the title, or a
+ * capability gates it.
+ */
+export function unknownDeviationScenarios(
+  canonical: readonly PlannedScenario[],
+  deviations: readonly KnownDeviation[],
+): string[] {
+  const basics = new Set(
+    canonical.filter(({ tags }) => !tags.some((tag) => capabilityForTag(tag) !== undefined)).map(({ title }) => title),
+  );
+  return deviations.flatMap(({ scenario }) => (scenario !== undefined && !basics.has(scenario) ? [scenario] : []));
 }

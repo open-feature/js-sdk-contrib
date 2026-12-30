@@ -8,7 +8,12 @@ import { adopterTagFilter, resolveAdopterTags } from './adopterTags';
 import { resolveAssetDir } from './assets';
 import type { Capability } from './capability';
 import { expiredReservations, unknownCapabilityTags } from './capability';
-import { capabilitiesGatingNothing, describeUntestableClaim, untestableClaims } from './claims';
+import {
+  capabilitiesGatingNothing,
+  describeUntestableClaim,
+  unknownDeviationScenarios,
+  untestableClaims,
+} from './claims';
 import { CANONICAL_PREFIX, featureFiles, featureUri, resolveExtensionFeatures } from './extensions';
 import { droppedTags, outlineStepProblems, recordingMatchers } from './featureChecks';
 import type { StepMatcher } from './featureChecks';
@@ -245,6 +250,15 @@ export function runProviderTck(options: TckOptions): void {
     );
   }
 
+  const misnamed = unknownDeviationScenarios(canonical, knownDeviations);
+  if (misnamed.length) {
+    throw new Error(
+      `tck [${options.name}]: knownDeviations names ${misnamed.map((title) => `'${title}'`).join(', ')}, which is ` +
+        `no basic scenario. Name a canonical scenario without a capability tag by its title, or the unclaimed ` +
+        `capability the defect is about.`,
+    );
+  }
+
   const executed = new Set<PlannedScenario>();
   features.forEach(({ parsed }, position) => {
     parsed.options.runner = scenarioRunner(parsed.title, plans[position], executed);
@@ -270,7 +284,7 @@ export function runProviderTck(options: TckOptions): void {
             .map(
               (deviation) =>
                 `\ntck [${options.name}]: known deviation` +
-                (deviation.capability ? ` in ${deviation.capability}` : '') +
+                (deviation.capability ? ` in ${deviation.capability}` : ` in '${deviation.scenario}'`) +
                 ` -- ${deviation.summary}` +
                 (deviation.issue ? ` (${deviation.issue})` : ' (not tracked upstream)'),
             )

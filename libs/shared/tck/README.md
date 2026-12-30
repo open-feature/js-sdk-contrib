@@ -198,29 +198,32 @@ the variation providers actually show will hide defects inside permitted absence
 
 ### `knownDeviations`
 
-**A `knownDeviations` entry says: this provider fails to do something it is required to do.** Where
-the specification _permits_ the choice, withholding the capability is the honest report instead.
+**A `knownDeviations` entry records a defect: something the provider is required to do and does
+not.** It explains one of two things a run shows, a capability you do not claim or a basic scenario
+that fails, and it never changes a result.
 
 ```ts
 runProviderTck({
   // ...
-  capabilities: [Capability.Stale, Capability.Variants /* ... */],
+  capabilities: [Capability.Variants /* ... */],
   knownDeviations: [
+    // Why @stale is not claimed, where the reason is a defect rather than a choice.
     KnownDeviation.untracked(Capability.Stale, 'never leaves STALE when the backend returns'),
+    // Why a basic scenario fails. The run still fails.
     KnownDeviation.tracked(
-      Capability.Variants,
+      { scenario: 'An unknown flag key returns the code default' },
       'https://github.com/acme/provider/issues/42',
-      'the backend names a variant for every flag and the provider drops it',
+      'an unknown flag is reported as a general error',
     ),
   ],
 });
 ```
 
-Both keep their capability **declared**, the shape Appendix F prefers: the scenarios run and the
-failures stay in the results. `summary` is required and the issue is not — two factories rather than
-one optional argument, because an omitted URL and an untracked defect are the same value and very
-different claims. Pass `undefined` as the capability for a mandatory, ungated scenario. The shape is
-Java's `KnownDeviation` field for field.
+Naming a claimed capability is a configuration error, a claimed capability having to pass, and so is
+naming a scenario that is not a basic one. Where the specification permits the choice, leaving the
+capability unclaimed is the whole report. `summary` is required and the issue is not: two factories
+rather than one optional argument, an omitted URL and an untracked defect being the same value and
+very different claims.
 
 ## Running it
 

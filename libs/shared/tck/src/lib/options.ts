@@ -82,30 +82,28 @@ export interface TckOptions {
   capabilities?: readonly Capability[];
 
   /**
-   * Gaps this provider is known to have, each named rather than merely absent.
-   *
-   * **An entry says: this provider fails to do something it is required to do.**
-   * {@link capabilities} cannot express that on its own, because a capability left out reads as a
-   * decision and a defect and a decision produce the same skip.
+   * Defects this provider is known to have, each explaining an **unclaimed** capability or a
+   * **failing basic** scenario.
    *
    * ```ts
-   * capabilities: [Capability.Lifecycle, Capability.Reinitialization],
+   * capabilities: [Capability.Lifecycle],
    * knownDeviations: [
    *   KnownDeviation.untracked(
    *     Capability.Reinitialization,
    *     'shutdown() does not clear the initialised latch, so a second initialize() returns ' +
    *       'without recreating the resolver and evaluates against a closed channel',
    *   ),
+   *   KnownDeviation.tracked(
+   *     { scenario: 'An unknown flag key returns the code default' },
+   *     'https://github.com/acme/provider/issues/42',
+   *     'an unknown flag is reported as a general error',
+   *   ),
    * ]
    * ```
    *
-   * {@link KnownDeviation.tracked} and {@link KnownDeviation.untracked} are the two forms; the
-   * summary is required and the issue is not. Pass `undefined` as the capability when the gap is
-   * against a mandatory, ungated scenario. Reserved and inexpressible capabilities are refused here
-   * as they are in {@link capabilities}.
-   *
-   * Declaring one changes nothing about what runs. It is a statement about the provider, carried
-   * through to whatever reads the declaration.
+   * They are shown in the output and change nothing: not what runs, and not a result. Naming a
+   * claimed, a reserved or an inexpressible capability, or a scenario that is not a basic one, is a
+   * configuration error.
    */
   knownDeviations?: readonly KnownDeviation[];
 
@@ -308,6 +306,26 @@ export function resolveCapabilities(options: TckOptions): ResolvedCapabilities {
         `A deviation says this provider fails something it is required to do, and nothing here was ` +
         `ever put to it. If the gap you mean is a real one -- a narrowing defect, say -- record it ` +
         `against the capability whose scenarios catch it, or against none at all.`,
+    );
+  }
+
+  const aimless = knownDeviations.filter((deviation) => !deviation.capability === !deviation.scenario);
+  if (aimless.length) {
+    throw new Error(
+      `knownDeviations contains ${aimless.map(({ summary }) => `'${summary}'`).join(', ')}, which names neither ` +
+        `a capability nor a basic scenario, or both. A deviation explains an unclaimed capability or a failing ` +
+        `basic scenario: pass the capability, or { scenario: '<its title>' }.`,
+    );
+  }
+
+  const claimed = knownDeviations.flatMap(({ capability }) =>
+    capability && (options.capabilities ?? []).includes(capability) ? [capability] : [],
+  );
+  if (claimed.length) {
+    throw new Error(
+      `knownDeviations names ${[...new Set(claimed)].join(' ')}, which capabilities claims. A claimed capability ` +
+        `has to pass, so there is nothing for a deviation to explain. If the provider does not support it, ` +
+        `drop the claim and keep the deviation.`,
     );
   }
 
