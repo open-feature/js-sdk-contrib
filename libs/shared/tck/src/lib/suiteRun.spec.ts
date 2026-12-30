@@ -248,3 +248,20 @@ describe('a run the suite cannot see', () => {
     60_000,
   );
 });
+
+describe('own scenarios of which none ran', () => {
+  it('are blamed on the hook that failed before them, not on a filter', () => {
+    const { output } = runJest(['fixtures/suites/ownTests.suite.ts'], [], { TCK_OWN: 'passing', TCK_HOOK: '1' });
+
+    expect(output).toContain('none of your scenarios ran: a hook failed before them: Error: the backend did not reset');
+    expect(output).not.toContain('a filter or a tag selection');
+  }, 60_000);
+
+  it('are blamed on the backend where it did not start', () => {
+    const { status, output } = runJest(['fixtures/suites/stackFails.suite.ts']);
+
+    expect(output).toContain('none of your scenarios ran: the backend did not start: Error: the daemon said no');
+    expect(output).not.toContain('a filter or a tag selection');
+    expect(status).toBe(1);
+  }, 60_000);
+});

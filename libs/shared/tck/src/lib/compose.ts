@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, isAbsolute } from 'node:path';
 import type { Provider } from '@openfeature/server-sdk';
 import type * as Testcontainers from 'testcontainers';
+import { backendStart } from './backendStart';
 import { HttpControl } from './httpControl';
 import type { TckOptions } from './options';
 import { eventTimeout, readyTimeout } from './options';
@@ -441,8 +442,13 @@ export function runContainerizedProviderTck(options: ContainerizedTckOptions): v
   // its own describe block. The five seconds on top of the startup budget are so that the stack's
   // own timeout message wins the race with Jest's, which says only that a hook timed out.
   beforeAll(async () => {
-    await stack.start();
-    await control.awaitReady(startupTimeoutMs);
+    try {
+      await stack.start();
+      await control.awaitReady(startupTimeoutMs);
+    } catch (error) {
+      backendStart.failure = error;
+      throw error;
+    }
   }, startupTimeoutMs + 5_000);
 
   afterAll(async () => {

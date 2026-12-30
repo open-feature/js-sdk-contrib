@@ -35,8 +35,10 @@ export function judge(run: {
   ownFailures: ReadonlyArray<{ what: string; error: unknown }>;
   hookFailures: readonly HookFailure[];
   record: RunRecord;
+  /** Why the containerised backend did not start, where it did not. */
+  backendFailure?: unknown;
 }): Verdict {
-  const { claimed, canonical, own, ownFailures, hookFailures, record } = run;
+  const { claimed, canonical, own, ownFailures, hookFailures, record, backendFailure } = run;
   const at = ({ uri, scenario }: Placed) => `${uri}: ${scenario.title}`;
 
   const conformance = canonical.flatMap((placed) => {
@@ -61,12 +63,23 @@ export function judge(run: {
   }
 
   const ownRan = own.some(({ scenario }) => record.executed.has(scenario));
-  // All of them left out by a filter or a tag selection is a run that asked nothing of the adopter's
-  // own, which is not a pass. All skipped by the capability gate is what the claims say.
+  // A run that asked nothing of the adopter's own is not a pass, unless the capability gate skipped
+  // them all, which is what the claims say.
   const dropped = !ownRan && own.some(({ scenario }) => !gatedOnly(scenario) && !scenario.broken);
+  const whyNone = (): string => {
+    if (backendFailure !== undefined) {
+      return `the backend did not start: ${String(backendFailure)}`;
+    }
+    if (hookFailures.length) {
+      return `a hook failed before them: ${String(hookFailures[0].error)}`;
+    }
+    return canonical.some(({ scenario }) => record.executed.has(scenario))
+      ? 'a filter or a tag selection dropped all of them'
+      : 'nothing of the suite ran, so look at what Jest reports first, then at filters';
+  };
 
   const ownProblems = [
-    ...(dropped ? ['none of your scenarios ran: a filter or a tag selection dropped all of them'] : []),
+    ...(dropped ? [`none of your scenarios ran: ${whyNone()}`] : []),
     ...ownFailures.map(({ what, error }) => `does not load: ${what}: ${String(error)}`),
     ...own.flatMap((placed) => {
       const { scenario } = placed;
@@ -164,7 +177,8 @@ export function describeRun(run: {
       ),
     ...run.outdated.map(
       ({ scenario, summary }) =>
-        `  WARNING: remove the known deviation for '${scenario}' (${summary}): the scenario passed`,
+        `  WARNING: remove the known deviation for '${scenario}' (${summary}): the scenario passed as far as ` +
+        `the suite saw; check Jest’s result first`,
     ),
     ...section('conformance', verdict.conformance),
     ...section('own tests', verdict.own),

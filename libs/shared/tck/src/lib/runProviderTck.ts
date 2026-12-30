@@ -6,6 +6,7 @@ import { OpenFeature } from '@openfeature/server-sdk';
 import type { AdopterTagSelection } from './adopterTags';
 import { adopterTagFilter, resolveAdopterTags } from './adopterTags';
 import { resolveAssetDir } from './assets';
+import { backendStart } from './backendStart';
 import { bindFeature, bindingProblems, collectDefinitions } from './bind';
 import type { Definition } from './bind';
 import type { Capability } from './capability';
@@ -484,6 +485,7 @@ export function runProviderTck(options: TckOptions): void {
       ownFailures,
       hookFailures,
       record,
+      backendFailure: backendStart.failure,
     });
 
     // eslint-disable-next-line no-console

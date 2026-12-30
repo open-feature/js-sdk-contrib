@@ -162,7 +162,7 @@ describe('a known deviation naming a scenario that passes', () => {
 
     expect(output).toContain(
       "WARNING: remove the known deviation for 'An unknown flag key returns the code default' " +
-        '(the fixture says so): the scenario passed',
+        '(the fixture says so): the scenario passed as far as the suite saw; check Jest’s result first',
     );
     expect(output).not.toContain("known deviation, 'An unknown flag key returns the code default':");
     expect(output).toContain('conformance PASSED');
