@@ -75,9 +75,10 @@ runContainerizedProviderTck({
    * - LargeIntegers: the value is a JSON number in the response body, and parsing it keeps
    *   2^53 - 1 exactly.
    *
-   * These last three stay claims about this provider against *this* backend: an OFREP server that
-   * answered a disabled flag with its configured value, reported vendor-specific reasons, or
-   * serialised every value to a string would fail those rows through no fault of the provider.
+   * DisabledFlags, StandardReasons, StringTyping and FullyTypedValues stay claims about this
+   * provider against *this* backend: an OFREP server that answered a disabled flag with its
+   * configured value, reported vendor-specific reasons, or serialised every value to a string would
+   * fail those rows through no fault of the provider.
    *
    * Withheld:
    *
