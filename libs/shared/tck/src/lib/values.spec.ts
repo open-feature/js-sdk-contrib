@@ -85,3 +85,14 @@ describe('parseMetadataType', () => {
     expect(() => parseMetadataType('Object')).toThrow(/flag metadata is String, Boolean, Integer, Float/);
   });
 });
+
+describe('the literal null', () => {
+  // As the Java TCK reads it, so that one extension feature file says the same in both.
+  it.each(['Boolean', 'String', 'Integer', 'Float', 'Object'] as const)('is null as a %s', (type) => {
+    expect(parseValue(type, 'null')).toBeNull();
+  });
+
+  it.each(['String', 'Long', 'StringList'] as const)('is null as a %s context value', (type) => {
+    expect(parseContextValue(type, 'null')).toBeNull();
+  });
+});

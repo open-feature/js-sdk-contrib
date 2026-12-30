@@ -63,6 +63,8 @@ export function parseMetadataType(raw: string): MetadataType {
   return found;
 }
 
+const NULL_LITERAL = 'null';
+
 /**
  * Converts a value written in a context table into what an evaluation context takes.
  *
@@ -73,6 +75,9 @@ export function parseMetadataType(raw: string): MetadataType {
  * range, and it is the same limit for both names.
  */
 export function parseContextValue(type: ContextType, raw: string): unknown {
+  if (raw === NULL_LITERAL) {
+    return null;
+  }
   switch (type) {
     case 'Long':
       return parseValue('Integer', raw);
@@ -90,8 +95,12 @@ export function parseContextValue(type: ContextType, raw: string): unknown {
  *
  * Everything in Gherkin is a string, so this is where `"0.5"` becomes a number and `"{}"` becomes an
  * empty object. An empty cell is a value too: `""` is what the empty-string scenario resolves to.
+ * The literal `null` is null whatever the type, as in the other TCKs.
  */
 export function parseValue(type: FlagType, raw: string): unknown {
+  if (raw === NULL_LITERAL) {
+    return null;
+  }
   switch (type) {
     case 'Boolean': {
       const lowered = raw.trim().toLowerCase();
