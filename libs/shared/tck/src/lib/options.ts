@@ -4,6 +4,7 @@ import {
   ALL_CAPABILITIES,
   Capability,
   RESERVED_CAPABILITIES,
+  capabilityForTag,
   inexpressibleReason,
   isInexpressible,
   isReserved,
@@ -249,6 +250,21 @@ function listReserved(): string {
  * regresses quietly.
  */
 export function resolveCapabilities(options: TckOptions): ResolvedCapabilities {
+  // A name that is no capability, which only a suite without type checking can pass: it would claim
+  // or explain nothing, and nothing would say so.
+  for (const [option, named] of [
+    ['capabilities', options.capabilities ?? []],
+    ['knownDeviations', (options.knownDeviations ?? []).flatMap(({ capability }) => (capability ? [capability] : []))],
+  ] as const) {
+    const unknown = [...new Set(named)].filter((capability) => capabilityForTag(capability) === undefined);
+    if (unknown.length) {
+      throw new Error(
+        `${option} names ${unknown.map(String).join(' ')}, which is no capability of this library. Pass a member ` +
+          `of Capability.`,
+      );
+    }
+  }
+
   // Refused rather than filtered or warned about: a console line in a Jest run is invisible in the
   // log of a green build, so the adopter would go on believing the claim was made.
   const reserved = [...new Set(options.capabilities ?? [])].filter(isReserved);

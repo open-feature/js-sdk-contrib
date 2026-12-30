@@ -463,3 +463,23 @@ describe('a known deviation', () => {
     ).toThrow(/with no summary/);
   });
 });
+
+describe('a capability this library does not know', () => {
+  // TypeScript stops a misspelling; a suite written in plain JavaScript reaches the run with it.
+  const unknown = '@varients' as Capability;
+
+  it('is refused in capabilities, where it would claim nothing without a word', () => {
+    expect(() => resolveCapabilities(optionsFor({ capabilities: [Capability.Variants, unknown] }))).toThrow(
+      'capabilities names @varients, which is no capability of this library',
+    );
+  });
+
+  it('is refused in a known deviation, undefined included', () => {
+    expect(() =>
+      resolveCapabilities(optionsFor({ knownDeviations: [KnownDeviation.untracked(unknown, 's')] })),
+    ).toThrow('knownDeviations names @varients, which is no capability of this library');
+    expect(() => resolveCapabilities(optionsFor({ capabilities: [undefined as unknown as Capability] }))).toThrow(
+      'which is no capability of this library',
+    );
+  });
+});
