@@ -9,6 +9,13 @@ describe('a suite run by Jest', () => {
     expect(status).toBe(1);
   }, 60_000);
 
+  it('refuses an outline whose later row needs another step definition than its first', () => {
+    const { status, output } = runJest(['fixtures/suites/misboundOutline.suite.ts']);
+
+    expect(output).toContain("example row 2: 'a unavailable provider' matches /^an? unavailable provider$/");
+    expect(status).toBe(1);
+  }, 60_000);
+
   describe('with a test of the adopter’s own in the same file', () => {
     const incomplete = /tck \[[a-z-]+\]: (\d+) of \1 canonical scenarios did not run/;
 

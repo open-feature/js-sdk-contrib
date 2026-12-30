@@ -1,3 +1,4 @@
+import { parseFeature } from 'jest-cucumber';
 import type { loadFeature, StepDefinitions } from 'jest-cucumber';
 
 /**
@@ -54,21 +55,25 @@ export function outlineStepProblems(
 ): string[] {
   return features.flatMap(({ uri, parsed }) =>
     parsed.scenarioOutlines.flatMap((outline) => {
-      const [first, ...rest] = outline.scenarios;
+      const [first] = outline.scenarios;
       if (!first) {
         return [];
       }
       const bound = first.steps.map(({ stepText }) => matching(stepText, matchers));
 
-      return rest.flatMap((row, position) =>
+      return outline.scenarios.flatMap((row, position) =>
         row.steps.flatMap(({ stepText }, step) => {
           const own = matching(stepText, matchers);
+          const where = `${uri}: '${outline.title}', example row ${position + 1}: '${stepText}' matches`;
+          // Said of the first row too, so that an empty list of definitions cannot pass for a match.
+          if (!own.length) {
+            return [`${where} no step definition`];
+          }
           const same = own.length === bound[step].length && own.every((matcher) => bound[step].includes(matcher));
           return same
             ? []
             : [
-                `${uri}: '${outline.title}', example row ${position + 2}: '${stepText}' matches ` +
-                  `${own.join(' and ') || 'no step definition'}, but the outline is bound from its first row, ` +
+                `${where} ${own.join(' and ')}, but the outline is bound from its first row, ` +
                   `to ${bound[step].join(' and ')}`,
               ];
         }),
@@ -78,33 +83,44 @@ export function outlineStepProblems(
 }
 
 /**
- * The `Rule`s of a feature file that carry tags, as `line N`.
+ * The tags written in a feature file that jest-cucumber's parse keeps on nothing, as
+ * `line N: @tag`.
  *
- * jest-cucumber drops them, so a capability written there gates nothing. Read from the source, the
- * parsed feature having no trace of them.
+ * It drops the tags of a `Rule`, so a capability written there gates nothing, and its parsed feature
+ * has no trace of them. So every tag is replaced by one of its own and the file parsed again: what
+ * cannot be found afterwards was dropped. No keyword is named, `Rule` having one per Gherkin
+ * language.
  */
-export function taggedRules(source: string): string[] {
-  const found: string[] = [];
-  let tagged = false;
+export function droppedTags(source: string): string[] {
+  const written: string[] = [];
   let docString: string | undefined;
 
-  source.split(/\r?\n/).forEach((raw, index) => {
+  const marked = source.split(/\r?\n/).map((raw, index) => {
     const line = raw.trim();
 
     if (docString) {
       docString = line.startsWith(docString) ? undefined : docString;
     } else if (line.startsWith('"""') || line.startsWith('```')) {
       docString = line.slice(0, 3);
-      tagged = false;
     } else if (line.startsWith('@')) {
-      tagged = true;
-    } else if (line !== '' && !line.startsWith('#')) {
-      if (tagged && line.startsWith('Rule:')) {
-        found.push(`line ${index + 1}`);
-      }
-      tagged = false;
+      // A comment may follow the tags on their line.
+      return line.replace(/\s#.*$/, '').replace(/@[^\s@]+/g, (tag) => {
+        written.push(`line ${index + 1}: ${tag}`);
+        return `@tck-written-${written.length - 1}`;
+      });
     }
+    return raw;
   });
 
-  return found;
+  if (!written.length) {
+    return [];
+  }
+
+  const parsed = parseFeature(marked.join('\n'));
+  const kept = new Set([
+    ...parsed.tags,
+    ...parsed.scenarios.flatMap(({ tags }) => tags),
+    ...parsed.scenarioOutlines.flatMap(({ tags, scenarios }) => [...tags, ...scenarios.flatMap((row) => row.tags)]),
+  ]);
+  return written.filter((_tag, position) => !kept.has(`@tck-written-${position}`));
 }

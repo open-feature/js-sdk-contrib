@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseFeature } from 'jest-cucumber';
-import { outlineStepProblems, recordingMatchers, taggedRules } from './featureChecks';
+import { droppedTags, outlineStepProblems, recordingMatchers } from './featureChecks';
 import type { StepMatcher } from './featureChecks';
 import { loadExtensionFeatures, loadTckFeatures } from './runProviderTck';
 import type { TckState } from './state';
@@ -49,12 +49,19 @@ describe('an outline row that needs another step definition than the first', () 
     expect(problems).toEqual([expect.stringContaining("'a broken provider' matches no step definition")]);
   });
 
+  it('cannot be missed for want of definitions to compare with', () => {
+    const problems = outlineStepProblems(loadTckFeatures(undefined), []);
+
+    expect(problems.length).toBeGreaterThan(0);
+    expect(problems[0]).toContain('matches no step definition');
+  });
+
   it('is not one whose rows differ only in the values a definition captures', () => {
     expect(outlineStepProblems(loadTckFeatures(undefined), canonicalMatchers())).toEqual([]);
   });
 });
 
-describe('a tagged Rule', () => {
+describe('a tag jest-cucumber drops', () => {
   const feature = [
     'Feature: Vendor',
     '',
@@ -66,19 +73,53 @@ describe('a tagged Rule', () => {
     '      Given a stable provider',
   ].join('\n');
 
-  it('is found, and an untagged one or a tagged scenario is not', () => {
-    expect(taggedRules(feature)).toEqual(['line 6']);
-    expect(taggedRules(feature.replace('  @object\n', ''))).toEqual([]);
-    expect(taggedRules('Feature: f\n  @object\n  Scenario: s\n    Given a stable provider\n')).toEqual([]);
+  const french = [
+    '# language: fr',
+    'Fonctionnalité: Vendor',
+    '',
+    '  @object @caching',
+    '  Règle: structured values',
+    '    Scénario: one',
+    '      Soit a stable provider',
+  ].join('\n');
+
+  it('is one on a Rule, whatever language names it', () => {
+    expect(droppedTags(feature)).toEqual(['line 3: @object']);
+    expect(droppedTags(french)).toEqual(['line 4: @object', 'line 4: @caching']);
   });
 
-  it('fails the loading of the feature that carries it, its tags gating nothing', () => {
+  it('is none that a feature, scenario, outline or examples carries', () => {
+    const kept = [
+      '@vendor # why',
+      'Feature: Vendor',
+      '',
+      '  @object',
+      '  Scenario: one',
+      '    Given a context:',
+      '      """',
+      '      @not-a-tag',
+      '      """',
+      '',
+      '  @targeting @variants',
+      '  Scenario Outline: two',
+      '    Given a <x> provider',
+      '',
+      '    @stale',
+      '    Examples:',
+      '      | x      |',
+      '      | stable |',
+    ].join('\n');
+
+    expect(droppedTags(kept)).toEqual([]);
+  });
+
+  it('fails the loading of the feature that carries it', () => {
     const dir = mkdtempSync(join(tmpdir(), 'tck-rule-'));
     try {
       writeFileSync(join(dir, 'rules.feature'), feature, 'utf8');
 
       expect(() => loadExtensionFeatures([dir], undefined)).toThrow(
-        'extensions/rules.feature tags a Rule (line 6), and jest-cucumber drops those tags',
+        'extensions/rules.feature has tags that jest-cucumber drops (line 3: @object)',
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });

@@ -9,7 +9,7 @@ import { resolveAssetDir } from './assets';
 import type { Capability } from './capability';
 import { expiredReservations, unknownCapabilityTags } from './capability';
 import { CANONICAL_PREFIX, featureFiles, featureUri, resolveExtensionFeatures } from './extensions';
-import { outlineStepProblems, recordingMatchers, taggedRules } from './featureChecks';
+import { droppedTags, outlineStepProblems, recordingMatchers } from './featureChecks';
 import type { StepMatcher } from './featureChecks';
 import type { TckOptions } from './options';
 import { eventTimeout, readyTimeout, resolveCapabilities } from './options';
@@ -55,11 +55,11 @@ export function loadTckFeatures(tagFilter: string | undefined): TckFeature[] {
 
 /** Parses one feature file, refusing what jest-cucumber would silently drop from it. */
 function load(path: string, uri: string, tagFilter: string | undefined): ReturnType<typeof loadFeature> {
-  const rules = taggedRules(readFileSync(path, 'utf8'));
-  if (rules.length) {
+  const dropped = droppedTags(readFileSync(path, 'utf8'));
+  if (dropped.length) {
     throw new Error(
-      `tck: ${uri} tags a Rule (${rules.join(', ')}), and jest-cucumber drops those tags, so they would gate ` +
-        `nothing. Put them on the scenarios.`,
+      `tck: ${uri} has tags that jest-cucumber drops (${dropped.join(', ')}), so they would gate nothing. It ` +
+        `drops those of a Rule: put them on the scenarios.`,
     );
   }
   return loadFeature(path, { tagFilter });
