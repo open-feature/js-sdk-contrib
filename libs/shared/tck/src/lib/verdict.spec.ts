@@ -12,6 +12,13 @@ const scenario = (title: string, tags: Capability[] = [], missing: Capability[] 
 
 const at = (planned: PlannedScenario) => ({ uri: 'gherkin/f.feature', scenario: planned });
 
+/** A record of the scenarios that ran, those in `failed` having failed and the others passed. */
+const ran = (executed: PlannedScenario[], failed: PlannedScenario[] = []) => ({
+  executed: new Set(executed),
+  completed: new Set(executed.filter((planned) => !failed.includes(planned))),
+  failures: new Map(failed.map((planned) => [planned, 'x'])),
+});
+
 describe('the verdict on a run', () => {
   const basic = scenario('basic');
   const claimed = scenario('claimed', [Capability.Variants]);
@@ -23,7 +30,7 @@ describe('the verdict on a run', () => {
       own: [],
       ownFailures: [],
       hookFailures: [],
-      record: { executed: new Set([basic, claimed]), failures: new Map() },
+      record: ran([basic, claimed]),
       ...over,
     });
 
@@ -32,11 +39,17 @@ describe('the verdict on a run', () => {
   });
 
   it('fails conformance for a failed scenario, and for one that did not run', () => {
-    expect(run({ record: { executed: new Set([basic]), failures: new Map([[basic, 'x']]) } }).conformance).toEqual([
+    expect(run({ record: ran([basic], [basic]) }).conformance).toEqual([
       'failed: gherkin/f.feature: basic',
       'did not run: gherkin/f.feature: claimed',
       'claimed @variants, and no canonical scenario of it ran',
     ]);
+  });
+
+  it('counts a scenario as passed only once its body completed', () => {
+    const record = { executed: new Set([basic, claimed]), completed: new Set([basic]), failures: new Map() };
+
+    expect(run({ record }).conformance).toEqual(['did not complete: gherkin/f.feature: claimed']);
   });
 
   it('keeps the two results apart', () => {
@@ -44,7 +57,7 @@ describe('the verdict on a run', () => {
     const result = run({
       own: [at(own)],
       ownFailures: [{ what: 'extensions/broken.feature', error: new Error('no') }],
-      record: { executed: new Set([basic, claimed, own]), failures: new Map([[own, 'x']]) },
+      record: ran([basic, claimed, own], [own]),
     });
 
     expect(result.conformance).toEqual([]);
@@ -120,11 +133,13 @@ describe('what a run says', () => {
 describe('a known deviation naming a scenario that passes', () => {
   const rows = [scenario('outline'), scenario('outline')];
   const deviation = { scenario: 'outline', summary: 's' };
-  const outdated = (executed: PlannedScenario[], failed: PlannedScenario[] = []) =>
-    outdatedDeviations([deviation], rows.map(at), {
-      executed: new Set(executed),
-      failures: new Map(failed.map((planned) => [planned, 'x'])),
-    });
+  const outdated = (executed: PlannedScenario[], failed: PlannedScenario[] = [], hooks: PlannedScenario[] = []) =>
+    outdatedDeviations(
+      [deviation],
+      rows.map(at),
+      ran(executed, failed),
+      hooks.map((planned) => ({ error: 'x', scenario: planned })),
+    );
 
   it('is outdated once every scenario of that name ran and passed', () => {
     expect(outdated(rows)).toEqual([deviation]);
@@ -133,6 +148,10 @@ describe('a known deviation naming a scenario that passes', () => {
   it('stands while one of them fails, or has not run', () => {
     expect(outdated(rows, [rows[1]])).toEqual([]);
     expect(outdated([rows[0]])).toEqual([]);
+  });
+
+  it('stands where a hook failed around one of them', () => {
+    expect(outdated(rows, [], [rows[0]])).toEqual([]);
   });
 
   it('is warned about in the output, naming the entry, and changes nothing', () => {

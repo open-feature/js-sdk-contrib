@@ -348,7 +348,7 @@ export function runProviderTck(options: TckOptions): void {
     );
   }
 
-  const record: RunRecord = { executed: new Set(), failures: new Map() };
+  const record: RunRecord = { executed: new Set(), completed: new Set(), failures: new Map() };
   features.forEach(({ parsed }, position) => {
     parsed.options.runner = scenarioRunner(parsed.title, plans[position], record);
   });
@@ -403,7 +403,16 @@ export function runProviderTck(options: TckOptions): void {
       }),
     );
 
-    afterEach(noting(() => endScenario(state)));
+    afterEach(
+      noting(async () => {
+        // A body still running when its test is over was timed out by Jest, whatever it goes on to do.
+        const { current, completed, failures } = record;
+        if (current && !completed.has(current) && !failures.has(current)) {
+          failures.set(current, 'its body did not complete');
+        }
+        await endScenario(state);
+      }),
+    );
 
     afterAll(
       noting(async () => {
@@ -463,7 +472,7 @@ export function runProviderTck(options: TckOptions): void {
         backendType: resolveBackendType(options.control),
         claimed: declared,
         knownDeviations,
-        outdated: outdatedDeviations(knownDeviations, placed, record),
+        outdated: outdatedDeviations(knownDeviations, placed, record, hookFailures),
         own,
         ownFailures,
         verdict,

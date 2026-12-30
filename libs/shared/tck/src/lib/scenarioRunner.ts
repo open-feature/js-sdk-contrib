@@ -90,6 +90,8 @@ export function planScenarios(
 export interface RunRecord {
   /** The scenarios whose body started. */
   executed: Set<PlannedScenario>;
+  /** The scenarios whose body finished without throwing, which alone can have passed. */
+  completed: Set<PlannedScenario>;
   /** The scenarios that failed in any attempt, with what they threw first. */
   failures: Map<PlannedScenario, unknown>;
   /** The scenario whose body ran last, for the hooks that follow it. */
@@ -192,6 +194,7 @@ export function scenarioRunner(
         }
         try {
           await action();
+          record?.completed.add(scenario);
         } catch (error) {
           record?.failures.set(scenario, error);
           throw error;

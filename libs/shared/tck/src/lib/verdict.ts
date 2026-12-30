@@ -47,7 +47,10 @@ export function judge(run: {
     if (record.failures.has(scenario)) {
       return [`failed: ${at(placed)}`];
     }
-    return record.executed.has(scenario) ? [] : [`did not run: ${at(placed)}`];
+    if (!record.executed.has(scenario)) {
+      return [`did not run: ${at(placed)}`];
+    }
+    return record.completed.has(scenario) ? [] : [`did not complete: ${at(placed)}`];
   });
 
   for (const capability of claimed) {
@@ -124,6 +127,13 @@ export function describeRun(run: {
     run.ran
       ? `tck [${name}]: conformance ${result(verdict.conformance)}, own tests ${ownResult}`
       : `tck [${name}]: no result, no canonical scenario ran`,
+    // Jest can fail a test for what the suite never sees, so a pass here is not the last word.
+    ...(run.ran && (!verdict.conformance.length || ownResult === 'PASSED')
+      ? [
+          '  PASSED covers what the suite saw: an error from the provider’s background or a hook of your own can ' +
+            'still fail a test, and Jest’s exit code decides.',
+        ]
+      : []),
     `  backend control: ${backendType}`,
     `  claimed: ${lists.claimed.join(', ') || 'nothing'}`,
     `  not claimed: ${lists.notClaimed.join(', ') || 'nothing'}`,
@@ -156,13 +166,14 @@ export function outdatedDeviations(
   deviations: readonly KnownDeviation[],
   canonical: readonly Placed[],
   record: RunRecord,
+  hookFailures: readonly HookFailure[],
 ): KnownDeviation[] {
+  const hooked = new Set(hookFailures.map(({ scenario }) => scenario));
+  const passed = (scenario: PlannedScenario) =>
+    record.completed.has(scenario) && !record.failures.has(scenario) && !hooked.has(scenario);
+
   return deviations.filter(({ scenario: named }) => {
     const carrying = canonical.filter(({ scenario }) => scenario.title === named);
-    return (
-      named !== undefined &&
-      carrying.length > 0 &&
-      carrying.every(({ scenario }) => record.executed.has(scenario) && !record.failures.has(scenario))
-    );
+    return named !== undefined && carrying.length > 0 && carrying.every(({ scenario }) => passed(scenario));
   });
 }

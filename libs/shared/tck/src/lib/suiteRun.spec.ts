@@ -90,7 +90,7 @@ describe('a failure in a suite that retries', () => {
   it.each(['scenario', 'hang', 'uncaught', 'before', 'after'])(
     'stays a failure where the first attempt fails by %s',
     (fault) => {
-      const { status, output, tests } = retried(fault);
+      const { status, tests } = retried(fault);
 
       expect(tests.filter((test) => test.status === 'failed')).toHaveLength(1);
       expect(status).toBe(1);
@@ -136,6 +136,21 @@ describe('a suite whose own tests are broken', () => {
     },
     60_000,
   );
+});
+
+describe('what a run says it passed', () => {
+  const retried = (fault: string) => runJest(['fixtures/suites/retried.suite.ts'], [], { TCK_FAULT: fault });
+
+  it('is not a scenario Jest timed out on', () => {
+    expect(retried('hang').output).toContain('tck [retried]: conformance FAILED');
+  }, 60_000);
+
+  it('is only what the suite saw, which the output says where Jest can see more', () => {
+    const { status, output } = retried('after');
+
+    expect(output).toContain('PASSED covers what the suite saw');
+    expect(status).toBe(1);
+  }, 60_000);
 });
 
 describe('a result that no test of the run shows', () => {
