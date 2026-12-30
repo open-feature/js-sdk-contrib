@@ -231,10 +231,10 @@ very different claims.
 A run tests one configuration of a provider and gives **two results**, and Jest fails when either one
 does:
 
-| result          | fails when                                                                                                                                          |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **conformance** | a basic scenario failed or did not run, or one whose capabilities are all claimed, or a claim had none that ran                                     |
-| **own tests**   | a scenario or hook of yours failed, a step is undefined, a file does not load or has no scenarios, or a filter or tag selection dropped all of them |
+| result          | fails when                                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **conformance** | a basic scenario failed or did not run, or one whose capabilities are all claimed, or a claim had none that ran                             |
+| **own tests**   | a scenario of yours failed, a step is undefined, a file does not load or has no scenarios, or a filter or tag selection dropped all of them |
 
 Own scenarios that did not run are listed. Where the capability gate skipped all of them the own tests
 do not fail, and do not say "PASSED" either.
@@ -256,6 +256,10 @@ speaks up, and Jest succeeds, where:
 So call `runProviderTck` at the top level of the file and unconditionally, and have the CI job check
 Jest's results (`--json`): every suite file is in them, at least one TCK scenario ran in each, and no
 TCK scenario is pending without the library's `— SKIPPED:` reason.
+
+Nor does the library see everything that fails a test. **A Jest hook of your own that fails, or an
+error thrown from your provider's background**, fails the test in Jest while the suite's own summary
+may still say `PASSED`. Jest's exit code and results decide.
 
 **Some failures leave no result at all.** Where a run-integrity check fails or cannot be performed, a
 tag the library does not know on a canonical scenario, a reserved tag on any scenario, a capability
@@ -399,9 +403,9 @@ library — while contributors run `git submodule update --init libs/shared/tck/
 
 That dependency is a build-graph edge rather than a check. It covers runs through Nx; a plain `jest`
 run reads whatever the checkout holds, and nothing yet compares the assets with the pin or records
-which revision a run read. That gap closes with the conformance report
-([js-sdk-contrib#1610](https://github.com/open-feature/js-sdk-contrib/pull/1610)), which names the
-revision. The failure the edge exists to stop happened here once before it: a rebase moved the
+which revision a run read. That gap is for the conformance report
+([js-sdk-contrib#1610](https://github.com/open-feature/js-sdk-contrib/pull/1610)) to close: recording
+the revision is not enough, it has to be compared with the assets where the scenarios run. The failure the edge exists to stop happened here once before it: a rebase moved the
 gitlink, the working tree stayed on the previous pin, and the suite ran anyway, reporting
 byte-identical numbers against the wrong assets.
 
