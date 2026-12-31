@@ -64,10 +64,11 @@ const provider = (client: Flagsmith) => new FlagsmithOpenFeatureProvider(client,
  * - FullyTypedValues: Flagsmith stores floats and structures as text.
  * - Variants: Flagsmith gives a value no variant name.
  * - Events, ConfigurationChange and Stale: the provider emits no events.
+ * - Reinitialization: the provider has no `onClose`, so a shutdown between two initializations does
+ *   nothing.
  */
 const CLAIMS = [
   Capability.Lifecycle,
-  Capability.Reinitialization,
   Capability.UnavailableInit,
   Capability.Object,
   Capability.LargeIntegers,
