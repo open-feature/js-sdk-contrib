@@ -133,6 +133,9 @@ mode, remote and local:
 NODE_OPTIONS= npx nx tck providers-flagsmith
 ```
 
+The provider is tested with **`useBooleanConfigValue: true`**, where a boolean flag returns its value.
+The default, where a boolean flag is the flag's `enabled` state, is not covered.
+
 It needs a **Docker daemon**. The suite brings up [`src/tck/docker-compose.yaml`](./src/tck/docker-compose.yaml),
 a pinned [flagsmith-tck-testbed](https://github.com/Flagsmith/flagsmith-tck-testbed) image, and never
 talks to Flagsmith's hosted API. A conformance result is a claim about that exact image tag.
