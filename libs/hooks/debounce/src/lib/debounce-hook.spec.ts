@@ -1,5 +1,5 @@
 import type { EvaluationDetails, BaseHook, HookContext } from '@openfeature/core';
-import { DebounceHook } from './debounce-hook';
+import { CachedError, DebounceHook } from './debounce-hook';
 import type { Hook as WebSdkHook } from '@openfeature/web-sdk';
 import { OpenFeature as OpenFeatureWeb } from '@openfeature/web-sdk';
 import type { Hook as ServerSdkHook } from '@openfeature/server-sdk';
@@ -360,6 +360,57 @@ describe('DebounceHook', () => {
         expect(innerServerSdkHook.after).toHaveBeenCalledTimes(1);
         expect(innerServerSdkHook.error).toHaveBeenCalledTimes(1);
         expect(innerServerSdkHook.finally).toHaveBeenCalledTimes(1);
+      });
+
+      describe('rejecting asynchronous hooks', () => {
+        const unhandled = jest.fn();
+
+        beforeEach(() => {
+          unhandled.mockReset();
+          process.on('unhandledRejection', unhandled);
+        });
+
+        afterEach(() => {
+          process.off('unhandledRejection', unhandled);
+        });
+
+        it.each([
+          { cacheErrors: false, timesCalled: 2 },
+          { cacheErrors: true, timesCalled: 1 },
+        ])(
+          'should reject to the caller without an unhandled rejection (cacheErrors: $cacheErrors)',
+          async ({ cacheErrors, timesCalled }) => {
+            const err = new Error('async hook failed');
+            const innerServerSdkHook: ServerSdkHook = {
+              before: jest.fn(() => Promise.reject(err)),
+            };
+
+            const hook = new DebounceHook(innerServerSdkHook, {
+              debounceTime: 60_000,
+              maxCacheItems: 100,
+              cacheErrors,
+            });
+
+            const hookContext = { flagKey: 'flag1', context: {} } as HookContext<number>;
+
+            // first call runs the inner hook and rejects with its error
+            await expect(hook.before(hookContext)).rejects.toBe(err);
+            // second call either re-runs the inner hook, or throws the cached error wrapping the original one
+            const secondCall = Promise.resolve().then(() => hook.before(hookContext));
+            if (cacheErrors) {
+              await expect(secondCall).rejects.toBeInstanceOf(CachedError);
+              await expect(secondCall).rejects.toHaveProperty('innerError', err);
+            } else {
+              await expect(secondCall).rejects.toBe(err);
+            }
+
+            // let any detached promise chains settle so an unhandled rejection would be reported
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(innerServerSdkHook.before).toHaveBeenCalledTimes(timesCalled);
+            expect(unhandled).not.toHaveBeenCalled();
+          },
+        );
       });
     });
   });
