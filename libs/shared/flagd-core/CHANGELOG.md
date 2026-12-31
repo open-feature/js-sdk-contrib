@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.1.1](https://github.com/open-feature/js-sdk-contrib/compare/flagd-core-v5.1.0...flagd-core-v5.1.1) (2026-12-31)
+
+
+### 🐛 Bug Fixes
+
+* **flagd:** stop reconnecting after disconnect ([#1589](https://github.com/open-feature/js-sdk-contrib/issues/1589)) ([0de6a9a](https://github.com/open-feature/js-sdk-contrib/commit/0de6a9a80ba83959c415dc918d4868891d7233d0))
+
 ## [5.1.0](https://github.com/open-feature/js-sdk-contrib/compare/flagd-core-v5.0.0...flagd-core-v5.1.0) (2026-12-24)
 
 
