@@ -7,7 +7,7 @@ import type {
 } from '@openfeature/web-sdk';
 import { GeneralError, OpenFeatureEventEmitter, ProviderEvents } from '@openfeature/web-sdk';
 
-import type { InitOptions, Context } from '@growthbook/growthbook';
+import type { Attributes, InitOptions, Context } from '@growthbook/growthbook';
 import { GrowthBook } from '@growthbook/growthbook';
 import isEmpty from 'lodash.isempty';
 import translateResult from './translate-result';
@@ -21,11 +21,18 @@ export class GrowthbookClientProvider implements Provider {
   readonly runsOn = 'client';
   private _client?: GrowthBook;
   private readonly context: Context;
+  // Attributes supplied in the GrowthBook constructor options. The OpenFeature
+  // evaluation context layers over these on every context change rather than
+  // replacing them, so client-level attributes (deviceId, country, ...) survive
+  // OpenFeature.setContext. A plain merge via updateAttributes would not do:
+  // keys dropped from the evaluation context must not leak from the old one.
+  private readonly initialAttributes: Attributes;
   private _initOptions?: InitOptions;
   public readonly events = new OpenFeatureEventEmitter();
 
   constructor(growthbookContext: Context, initOptions?: InitOptions) {
     this.context = growthbookContext;
+    this.initialAttributes = { ...growthbookContext.attributes };
     this._initOptions = initOptions;
   }
 
@@ -42,8 +49,8 @@ export class GrowthbookClientProvider implements Provider {
     this._client = new GrowthBook(this.context);
 
     if (!isEmpty(evalContext)) {
-      // Set attributes from the global provider context
-      await this.client.setAttributes(toAttributes(evalContext));
+      // Layer the global evaluation context over the constructor attributes
+      await this.client.setAttributes({ ...this.initialAttributes, ...toAttributes(evalContext) });
     }
 
     await this.client.init(this._initOptions);
@@ -62,7 +69,7 @@ export class GrowthbookClientProvider implements Provider {
   }
 
   async onContextChange(oldContext: EvaluationContext, newContext: EvaluationContext): Promise<void> {
-    await this.client.setAttributes(toAttributes(newContext));
+    await this.client.setAttributes({ ...this.initialAttributes, ...toAttributes(newContext) });
   }
 
   resolveBooleanEvaluation(flagKey: string, defaultValue: boolean): ResolutionDetails<boolean> {
