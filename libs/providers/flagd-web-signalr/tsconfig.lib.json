@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2018", "DOM"],
+    "outDir": "../../../dist/out-tsc",
+    "declaration": true,
+    "types": [],
+    "allowSyntheticDefaultImports": true
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["jest.config.ts", "jest.esm-setup.ts", "**/*.spec.ts", "**/*.test.ts", "src/e2e/"]
+}

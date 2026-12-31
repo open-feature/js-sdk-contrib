@@ -32,6 +32,13 @@
       "bump-patch-for-minor-pre-major": true,
       "versioning": "default"
     },
+    "libs/providers/flagd-web-signalr": {
+      "release-type": "node",
+      "prerelease": false,
+      "bump-minor-pre-major": true,
+      "bump-patch-for-minor-pre-major": true,
+      "versioning": "default"
+    },
     "libs/providers/env-var": {
       "release-type": "node",
       "prerelease": false,
