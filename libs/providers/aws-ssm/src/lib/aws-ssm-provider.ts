@@ -97,7 +97,9 @@ export class AwsSsmProvider implements Provider {
       };
     }
     try {
-      return await this.service.getNumberValue(flagKey);
+      const res = await this.service.getNumberValue(flagKey);
+      this.cache.set(flagKey, res);
+      return res;
     } catch (err) {
       let errMsg = 'An unknown error occurred';
 
@@ -127,7 +129,9 @@ export class AwsSsmProvider implements Provider {
       };
     }
     try {
-      return await this.service.getObjectValue(flagKey);
+      const res = await this.service.getObjectValue<U>(flagKey);
+      this.cache.set(flagKey, res);
+      return res;
     } catch (err) {
       let errMsg = 'An unknown error occurred';
 
