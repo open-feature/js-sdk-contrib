@@ -41,9 +41,8 @@ runFlagdTck({
    *
    * Not claimed:
    *
-   * - Reinitialization: `onClose` delegates to `disconnect`, which closes the gRPC client, and
-   *   `connect` never constructs a new one — the provider releases its channel for good and declines
-   *   the reuse requirement 2.5.2 permits it to decline. No deviation recorded: not a defect.
+   * - Reinitialization: whether a flagd provider should work again after a shutdown is open in
+   *   open-feature/flagd#2048. No deviation recorded.
    */
   capabilities: [
     Capability.Events,

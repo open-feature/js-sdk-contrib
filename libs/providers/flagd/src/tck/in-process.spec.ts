@@ -24,8 +24,7 @@ runFlagdTck({
    * - Variants, Targeting, StandardReasons, StringTyping, FullyTypedValues and LargeIntegers all
    *   land on the same results as RPC.
    *
-   * Not claimed, as in RPC: Reinitialization (`disconnect` closes the sync client and nothing constructs
-   * a new one). No deviation recorded.
+   * Not claimed, as in RPC: Reinitialization (open-feature/flagd#2048). No deviation recorded.
    *
    * One in-process detail worth recording: the file/offline fetcher
    * (src/lib/service/in-process/file/file-fetch.ts) never calls `disconnectCallback`, so it emits
