@@ -177,12 +177,12 @@ What to declare is [Appendix F's rules for declaring][appendix-f], and the decis
 rather than per tag. **Four reasons a capability can be absent**, all four live here, and a report's
 reader has to tell them apart:
 
-| absence                                       | example here                                    | who decides           | lifetime                 |
-| --------------------------------------------- | ----------------------------------------------- | --------------------- | ------------------------ |
-| the provider **declines**, as the spec allows | `@reinitialization` — 2.5.2 permits reuse       | the adopter           | the provider's own       |
-| the backend lacks a **fixture**               | `@large-integers` on a testbed without its flag | the adopter           | temporary; revisit       |
-| the capability is **reserved**                | `@caching` — no scenario carries the tag        | this library, refused | until scenarios land     |
-| this SDK cannot **express** it                | `@numeric-coercion` — one numeric type          | this library, refused | until the Evaluation API |
+| absence                                       | example here                                           | who decides           | lifetime                 |
+| --------------------------------------------- | ------------------------------------------------------ | --------------------- | ------------------------ |
+| the provider **declines**, as the spec allows | `@reinitialization` — 2.5.2 permits reuse              | the adopter           | the provider's own       |
+| the backend lacks a **fixture**               | `@targeting` on a backend without `targeting-key-flag` | the adopter           | temporary; revisit       |
+| the capability is **reserved**                | `@caching` — no scenario carries the tag               | this library, refused | until scenarios land     |
+| this SDK cannot **express** it                | `@numeric-coercion` — one numeric type                 | this library, refused | until the Evaluation API |
 
 Only the first two are yours to state, and only the first says anything about the provider's design.
 
@@ -428,13 +428,13 @@ appendix does not:
   above asks the same question as a fact about what was recorded. What would bring `/restart` back
   is a `@caching` scenario asserting what a stale provider serves _during_ an outage, which needs
   its preservation of flag state.
-- **Neither adoption suite compiles in the default build**, which Appendix F asks for — two of two,
-  by one mechanism each. `nx package` typechecks against the provider's `tsconfig.lib.json`; OFREP's
-  adoption is a single `*.spec.ts` and falls out under `src/**/*.spec.ts`, while flagd's is named by
-  `./src/tck` in that file's `exclude`. `nx test` ignores `/src/tck/` in both and ESLint here is not
-  type-aware, so `npx nx tck providers-<name>` is the only thing that compiles its own suite.
+- **Neither adoption suite compiles in the default build.** `nx package` typechecks against the
+  provider's `tsconfig.lib.json`, and both providers name `./src/tck` in that file's `exclude`.
+  `nx test` ignores `/src/tck/` in both and ESLint here is not type-aware, so `npx nx tck
+providers-<name>` is what compiles its own suite: by hand, or in the `<provider> / tck` job, which
+  runs on every push to `main`, and on a pull request that changes the provider or anything shared.
 
-  flagd's exclusion is explicit because moving the adoption out of `src/e2e/` made it necessary, and
+  The exclusion is explicit because moving flagd's adoption out of `src/e2e/` made it necessary, and
   that is worth recording because it is the shape of the gap rather than an accident of it. The
   wholesale `./src/e2e` exclusion stopped covering the suite, `suite.ts` fell _into_ the library
   build, and the build failed with thirteen errors — none in the adoption's own code. A library

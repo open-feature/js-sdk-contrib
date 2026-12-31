@@ -125,3 +125,39 @@ Run `nx package providers-ofrep` to build the library.
 ## Running unit tests
 
 Run `nx test providers-ofrep` to execute the unit tests via [Jest](https://jestjs.io).
+
+## Running the conformance suite
+
+This provider adopts the [OpenFeature Provider TCK](../../shared/tck/README.md):
+
+```sh
+npx nx tck providers-ofrep
+```
+
+It needs a **Docker daemon**. The suite brings up
+[`libs/shared/tck-backend/docker-compose.yaml`](../../shared/tck-backend/docker-compose.yaml) itself
+— a pinned flagd-testbed image, used because flagd serves OFREP and its launchpad is the reference
+implementation of the suite's control API, and shared with the flagd adoption so the two cannot
+drift onto different backends — discovers the mapped ports, and drives the backend over that API.
+OFREP is a protocol rather than a product, so any conformant server would do; a conformance result
+is a claim about that exact image tag.
+
+**Scope: this package only.** [`libs/providers/ofrep-web`](../ofrep-web/README.md) is not adopted yet, although it is the only
+OFREP provider in this repository with events, a STALE state and a failable initialisation — the parts of the contract the
+suite is most useful for. Nothing in the backend is known to prevent it: the pinned testbed's flagd sends an `ETag` with its
+bulk response, answers a matching `If-None-Match` with `304` and advertises an SSE stream in `eventStreams`.
+
+**The suite lives in `src/tck/`, behind a `tck` target**, which is what keeps it out of the default
+build: it sits in a Jest project of its own ([`src/tck/jest.config.ts`](./src/tck/jest.config.ts))
+and the provider's unit config ignores `/src/tck/`. The target's name matters — `npm run e2e` is
+`nx run-many --all --target=e2e` and CI has a job for it, so an `e2e` target here would pull a backend
+image on every push.
+
+CI runs the suite as a job of its own, `ofrep / tck`, when a pull request changes this provider or
+anything shared. The job informs; an empty `.tck-blocking` file in this folder would make it block.
+
+The `tck` target's wiring — `passWithNoTests: false`, and a `tck:pullSpec` dependency so the suite
+cannot run against the previous pin's feature files — is described in the
+[TCK's own README](../../shared/tck/README.md). What a run has to hold to pass, and who decides
+whether it blocks, is
+[Appendix F](https://github.com/open-feature/spec/blob/main/specification/appendix-f-provider-conformance.md).
