@@ -21,4 +21,4 @@ Interested in contributing? Great, we'd love your help! To get started, take a l
 [Apache License 2.0](LICENSE)
 
 [github-issue]: https://github.com/open-feature/js-sdk-contrib/issues/new/choose
-[slack]: https://cloud-native.slack.com/archives/C0344AANLA1
+[slack]: https://slack.cncf.io/
