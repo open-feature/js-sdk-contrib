@@ -50,9 +50,10 @@ export class EnvVarProvider implements Provider {
 
   async resolveNumberEvaluation(flagKey: string): Promise<ResolutionDetails<number>> {
     return this.evaluateEnvironmentVariable(flagKey, (value) => {
-      const result = Number.parseFloat(value);
-      // perform some basic validation
-      if (Number.isNaN(result)) {
+      // Number() rejects trailing text such as '12abc' or '1,000', which parseFloat cuts off
+      // silently. It reads a blank string as 0, so reject that too.
+      const result = Number(value);
+      if (value.trim() === '' || Number.isNaN(result)) {
         throw new ParseError(`'${value}' is not a number`);
       }
       return result;
