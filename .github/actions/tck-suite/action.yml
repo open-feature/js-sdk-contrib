@@ -1,0 +1,37 @@
+name: TCK suite
+description: Runs one provider's conformance suite. The caller checks out with its submodules.
+
+inputs:
+  project:
+    description: The provider's nx project
+    required: true
+  path:
+    description: The provider's folder
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version-file: '.nvmrc'
+        cache: 'npm'
+
+    - name: Install dependencies
+      shell: bash
+      run: npm ci
+
+    - name: Run the conformance suite
+      shell: bash
+      env:
+        # Jest's ESM mode, which other jobs turn on, has to be off: the suites do not load in it.
+        NODE_OPTIONS: ''
+        PROJECT: ${{ inputs.project }}
+      run: npx nx tck "$PROJECT" --skip-nx-cache --json --outputFile="$RUNNER_TEMP/tck-results.json"
+
+    # A filter that matches nothing in a suite file leaves Jest succeeding with everything skipped.
+    - name: Check that every suite file ran its scenarios
+      shell: bash
+      env:
+        PROVIDER_PATH: ${{ inputs.path }}
+      run: node .github/scripts/tck-verify.mjs --project-root "$PROVIDER_PATH" --results "$RUNNER_TEMP/tck-results.json"

@@ -3,7 +3,11 @@ on:
   push:
     branches: ['main']
   pull_request:
-    branches: ['main']
+    # feat/provider-tck* is temporary, for the duration of the conformance suite review.
+    # This filter matches the base branch of a pull request, so without those bases the
+    # suite PRs stacked on feat/provider-tck never run CI at all. Tracked by
+    # open-feature/spec#417; drop them once the stack has landed.
+    branches: ['main', 'feat/provider-tck*']
 
 jobs:
   test-build:
@@ -83,13 +87,90 @@ jobs:
       - name: e2e
         run: npm run e2e
 
+  # The conformance suites (TCK), one job per provider and so one check, named "<provider> / tck". A
+  # provider has one when its nx project has a "tck" target; an empty .tck-blocking file in its own
+  # folder makes the job block, and without it the job only informs. The two jobs below differ in that
+  # alone: the CI Gate needs the blocking one and not the other.
+  tck-discover:
+    name: TCK discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # the repository's default token can write
+    outputs:
+      blocking: ${{ steps.discover.outputs.blocking }}
+      informing: ${{ steps.discover.outputs.informing }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          fetch-depth: 0 # to compare with the pull request's own base
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - run: npm ci # discovery asks nx for the projects
+      - name: Test the TCK scripts
+        run: node --test .github/scripts/*.test.mjs
+      - name: Find the suites to run
+        id: discover
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/scripts/tck-discover.mjs --event "$EVENT" --base "$BASE" --head "$HEAD_SHA"
+
+  tck-blocking:
+    name: ${{ matrix.suite.name }} / tck
+    needs: tck-discover
+    if: needs.tck-discover.outputs.blocking != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # the repository's default token can write
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.tck-discover.outputs.blocking) }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/tck-suite
+        with:
+          project: ${{ matrix.suite.project }}
+          path: ${{ matrix.suite.path }}
+
+  tck-informing:
+    name: ${{ matrix.suite.name }} / tck
+    needs: tck-discover
+    if: needs.tck-discover.outputs.informing != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # the repository's default token can write
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.tck-discover.outputs.informing) }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/tck-suite
+        with:
+          project: ${{ matrix.suite.project }}
+          path: ${{ matrix.suite.path }}
+
   ci-gate:
     name: CI Gate
     if: always()
-    needs: [test-build, format-lint, e2e]
+    needs: [test-build, format-lint, e2e, tck-discover, tck-blocking]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: open-feature/.github/actions/ci-gate@ce08d12fe76df42671d9fe1c4ef973c6f9ca71ec # main
         with:
           needs-json: ${{ toJSON(needs) }}
+          # tck-blocking has nothing to do when its list is empty. Should the job that makes the list
+          # fail, it fails the gate itself.
+          allowed-skips: tck-blocking
