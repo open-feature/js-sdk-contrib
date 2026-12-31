@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.2](https://github.com/open-feature/js-sdk-contrib/compare/flagd-provider-v0.18.1...flagd-provider-v0.18.2) (2026-12-31)
+
+
+### 🐛 Bug Fixes
+
+* **flagd:** stop reconnecting after disconnect ([#1589](https://github.com/open-feature/js-sdk-contrib/issues/1589)) ([0de6a9a](https://github.com/open-feature/js-sdk-contrib/commit/0de6a9a80ba83959c415dc918d4868891d7233d0))
+
 ## [0.18.1](https://github.com/open-feature/js-sdk-contrib/compare/flagd-provider-v0.18.0...flagd-provider-v0.18.1) (2026-12-24)
 
 
