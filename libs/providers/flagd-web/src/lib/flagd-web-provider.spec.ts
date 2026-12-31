@@ -370,6 +370,48 @@ describe(FlagdWebProvider.name, () => {
     });
   });
 
+  describe('initialization with retries', () => {
+    const PENDING = 'pending';
+    // settles to PENDING if the given promise has not settled within the time limit
+    const settledWithin = <T>(promise: Promise<T>, ms: number) =>
+      Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(PENDING), ms))]);
+
+    it('should resolve initialize if a retry connects after the first attempt failed', async () => {
+      const mockCallbackClient = new MockCallbackClient();
+      const provider = new FlagdWebProvider(
+        { host: 'fake.com' },
+        console,
+        new MockPromiseClient() as unknown as PromiseClient<typeof Service>,
+        mockCallbackClient as unknown as CallbackClient<typeof Service>,
+      );
+
+      // the first attempt fails, the retry connects
+      mockCallbackClient.fail = true;
+      const initialization = provider.initialize();
+      mockCallbackClient.fail = false;
+
+      await new Promise((resolve) => setTimeout(resolve, RECONNECT_TIME_LIMIT / 2));
+      expect(mockCallbackClient.eventStream).toHaveBeenCalledTimes(2); // initial + 1 retry
+      mockCallbackClient.mockMessage({ type: EVENT_PROVIDER_READY });
+
+      await expect(settledWithin(initialization, RECONNECT_TIME_LIMIT)).resolves.toBeUndefined();
+    });
+
+    it('should reject initialize if max retries are reached', async () => {
+      const mockCallbackClient = new MockCallbackClient();
+      const provider = new FlagdWebProvider(
+        { host: 'fake.com', maxRetries: -1 },
+        console,
+        new MockPromiseClient() as unknown as PromiseClient<typeof Service>,
+        mockCallbackClient as unknown as CallbackClient<typeof Service>,
+      );
+
+      mockCallbackClient.fail = true;
+
+      await expect(settledWithin(provider.initialize(), RECONNECT_TIME_LIMIT)).rejects.toThrow('max retries reached');
+    });
+  });
+
   describe('common errors', () => {
     let client: Client;
     beforeAll((done) => {
