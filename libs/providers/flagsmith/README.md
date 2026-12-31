@@ -109,7 +109,7 @@ const value = await client.getBooleanValue('premium-feature', false, evaluationC
 The provider supports all OpenFeature flag value types:
 
 - **Boolean**: Returns `flag.enabled` by default, or `flag.value` if `useBooleanConfigValue` is true
-- **String**: Returns the flag value as-is if it's a string
+- **String**: Converts any non-null value with `String(value)`
 - **Number**: Attempts to parse the flag value as a number
 - **Object**: Attempts to parse the flag value as JSON
 
@@ -118,7 +118,7 @@ The provider supports all OpenFeature flag value types:
 The provider handles various error scenarios:
 
 - **Flag Not Found**: Returns default value with `FLAG_NOT_FOUND` error code
-- **Type Mismatch**: Returns default value with `TYPE_MISMATCH` error code if flag value cannot be converted to requested type
+- **Type Mismatch**: Returns default value with `TYPE_MISMATCH` error code if the flag value cannot be converted to the requested type. The String accessor is the exception: it converts any non-null value with `String(value)`; only a flag without a value gives `TYPE_MISMATCH`
 - **Disabled Flags**:  
   – For boolean flags with `useBooleanConfigValue=false`: returns `false` with reason `DISABLED`  
   – For other flags: throws `GeneralError` unless `returnValueForDisabledFlags` is `true`
