@@ -124,6 +124,23 @@ The provider handles various error scenarios:
   – For other flags: throws `GeneralError` unless `returnValueForDisabledFlags` is `true`
 - **General Errors**: Throws `GeneralError` for client communication issues
 
+## Running the conformance suite
+
+This provider adopts the [OpenFeature Provider TCK](../../shared/tck/README.md), once per evaluation
+mode, remote and local:
+
+```sh
+NODE_OPTIONS= npx nx tck providers-flagsmith
+```
+
+It needs a **Docker daemon**. The suite brings up [`src/tck/docker-compose.yaml`](./src/tck/docker-compose.yaml),
+a pinned [flagsmith-tck-testbed](https://github.com/Flagsmith/flagsmith-tck-testbed) image, and never
+talks to Flagsmith's hosted API. A conformance result is a claim about that exact image tag.
+
+What the provider claims, what it does not and why, is in [`src/tck/suite.ts`](./src/tck/suite.ts). CI
+runs the suite as a job of its own, `flagsmith / tck`, which informs; an empty `.tck-blocking` file in
+this folder would make it block.
+
 ## Building
 
 Run:

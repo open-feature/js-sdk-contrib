@@ -1,0 +1,12 @@
+# The Flagsmith backend of the conformance suite: the Edge Proxy, with a launchpad that implements the
+# control API as its upstream. https://github.com/Flagsmith/flagsmith-tck-testbed
+#
+# The tag is pinned, and a conformance claim is pinned to it.
+#
+# No host ports are pinned: the suite discovers the mapped ones once the stack is up.
+services:
+  backend:
+    image: ghcr.io/flagsmith/flagsmith-tck-testbed:0.6.0
+    ports:
+      - 8000 # Edge Proxy, which the provider under test talks to
+      - 8080 # launchpad control API

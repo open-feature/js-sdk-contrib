@@ -29,6 +29,22 @@
         "jestConfig": "libs/providers/flagsmith/jest.config.ts"
       }
     },
+    "tck": {
+      "executor": "@nx/jest:jest",
+      "cache": false,
+      "outputs": ["{workspaceRoot}/coverage/libs/providers/flagsmith"],
+      "options": {
+        "jestConfig": "libs/providers/flagsmith/src/tck/jest.config.ts",
+        "runInBand": true,
+        "passWithNoTests": false
+      },
+      "dependsOn": [
+        {
+          "projects": ["tck"],
+          "target": "pullSpec"
+        }
+      ]
+    },
     "package": {
       "executor": "@nx/rollup:rollup",
       "outputs": ["{options.outputPath}"],
