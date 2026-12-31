@@ -681,9 +681,12 @@ describe(FlagdProvider.name, () => {
       });
 
       it('should reject initialization when disconnected before the client is ready', async () => {
+        let onReady: (err?: Error) => void = () => undefined;
         const pendingServiceClientMock = {
           ...streamingServiceClientMock,
-          waitForReady: jest.fn(() => undefined),
+          waitForReady: jest.fn((_deadline: number, callback: (err?: Error) => void) => {
+            onReady = callback;
+          }),
         } as unknown as ServiceClient;
         const service = new GRPCService(
           { deadlineMs: 100, streamDeadlineMs: 600000, host: '', port: 123, tls: false, cache: 'lru' },
@@ -693,6 +696,8 @@ describe(FlagdProvider.name, () => {
         const rejection = expect(connectPromise).rejects.toThrow('gRPC client disconnected before connecting');
 
         await service.disconnect();
+        // client becomes ready after disconnect
+        onReady();
 
         await rejection;
         expect(pendingServiceClientMock.eventStream).not.toHaveBeenCalled();

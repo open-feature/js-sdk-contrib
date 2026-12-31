@@ -208,15 +208,20 @@ describe('grpc fetch', () => {
   });
 
   it('should reject connection when disconnected before the client is ready', async () => {
+    let onReady: (err?: Error) => void = () => undefined;
     const pendingServiceMock = {
       ...serviceMock,
-      waitForReady: jest.fn(() => undefined),
+      waitForReady: jest.fn((_deadline: number, callback: (err?: Error) => void) => {
+        onReady = callback;
+      }),
     } as unknown as FlagSyncServiceClient;
     const fetch = new GrpcFetch(cfg, jest.fn(), pendingServiceMock);
     const connectPromise = fetch.connect(dataCallback, reconnectCallback, changedCallback, disconnectCallback);
     const rejection = expect(connectPromise).rejects.toThrow('gRPC client disconnected before connecting');
 
     await fetch.disconnect();
+    // client becomes ready after disconnect
+    onReady();
 
     await rejection;
     expect(pendingServiceMock.syncFlags).not.toHaveBeenCalled();
