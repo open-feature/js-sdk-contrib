@@ -252,3 +252,36 @@ Run `nx package providers-flagd` to build the library.
 ## Running Unit Tests
 
 Run `nx test providers-flagd` to execute the unit tests via [Jest](https://jestjs.io).
+
+## Running the conformance suite
+
+This provider adopts the [OpenFeature Provider TCK](../../shared/tck/README.md), once per resolver:
+
+```sh
+npx nx tck providers-flagd
+```
+
+Run it without `--experimental-vm-modules` in `NODE_OPTIONS`: the e2e suite needs that flag, but this one fails to load with
+it. If your shell sets it, clear it for the run with `NODE_OPTIONS= npx nx tck providers-flagd`.
+
+It needs a **Docker daemon**. The suite brings up
+[`libs/shared/tck-backend/docker-compose.yaml`](../../shared/tck-backend/docker-compose.yaml) itself
+— a pinned flagd-testbed image, shared with the OFREP adoption so the two cannot drift onto
+different backends — discovers the mapped ports, and drives the backend over the testbed's control
+API. A conformance result is a claim about that exact image tag.
+
+**The suites live in `src/tck/`, a sibling of `src/e2e/` rather than a child of it**, and the
+directory is what keeps them out of the default build and out of the `e2e` job. They sit behind a Jest
+project of their own ([`src/tck/jest.config.ts`](./src/tck/jest.config.ts)) reached only by the `tck`
+target; the unit config ignores `/src/tck/` and `src/e2e/jest.config.ts` never sees it. Nesting them
+under `src/e2e/` would put them in reach of the `e2e` target's default `testMatch`.
+
+CI runs them as a job of their own, `flagd / tck`, when a pull request changes this provider or
+anything shared. The job blocks: the empty `.tck-blocking` file in this folder puts it under the CI
+Gate, and without that file it would only inform.
+
+The `tck` target's wiring — `passWithNoTests: false`, and a `tck:pullSpec` dependency so the suite
+cannot run against the previous pin's feature files — is described in the
+[TCK's own README](../../shared/tck/README.md). What a run has to hold to pass, and who decides
+whether it blocks, is
+[Appendix F](https://github.com/open-feature/spec/blob/main/specification/appendix-f-provider-conformance.md).
