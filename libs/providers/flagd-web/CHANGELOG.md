@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.9.0](https://github.com/open-feature/js-sdk-contrib/compare/flagd-web-provider-v0.8.0...flagd-web-provider-v0.9.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* bucket on any context type; (fractional re-assignment) ([#1636](https://github.com/open-feature/js-sdk-contrib/issues/1636))
+
+### 🐛 Bug Fixes
+
+* **flagd-web:** settle initialization when a retry connects or retries run out ([#1681](https://github.com/open-feature/js-sdk-contrib/issues/1681)) ([46387f8](https://github.com/open-feature/js-sdk-contrib/commit/46387f8867354e982f7a655d0157392f8cd93568))
+* **flagd:** stop reconnecting after disconnect ([#1589](https://github.com/open-feature/js-sdk-contrib/issues/1589)) ([0de6a9a](https://github.com/open-feature/js-sdk-contrib/commit/0de6a9a80ba83959c415dc918d4868891d7233d0))
+
+
+### ✨ New Features
+
+* bucket on any context type; (fractional re-assignment) ([#1636](https://github.com/open-feature/js-sdk-contrib/issues/1636)) ([e8fa0aa](https://github.com/open-feature/js-sdk-contrib/commit/e8fa0aa7f0bd3fe364db3bec9e3c6454d317b308))
+* **flagd-core:** add resolve operator ([#1669](https://github.com/open-feature/js-sdk-contrib/issues/1669)) ([19cc759](https://github.com/open-feature/js-sdk-contrib/commit/19cc7590ee7cdbaa13df28354dd5122b2fd4ec2d))
+
 ## [0.8.0](https://github.com/open-feature/js-sdk-contrib/compare/flagd-web-provider-v0.7.4...flagd-web-provider-v0.8.0) (2026-09-23)
 
 
