@@ -37,7 +37,15 @@ export class UnleashWebProvider implements Provider {
     return this._client;
   }
 
-  async initialize(): Promise<void> {
+  async initialize(context: EvaluationContext = {}): Promise<void> {
+    // updateContext would drop the session ID that the client is still generating.
+    // Not awaited: after a failed start, setContextField only resolves once the client has started again.
+    for (const [field, value] of Object.entries(context)) {
+      // Static in the client's config, setContextField would file them under properties.
+      if (field !== 'appName' && field !== 'environment') {
+        this._client?.setContextField(field, value as string);
+      }
+    }
     await this.initializeClient();
     this._logger?.debug('UnleashWebProvider initialized');
   }
