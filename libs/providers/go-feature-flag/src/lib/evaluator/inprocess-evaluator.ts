@@ -72,13 +72,16 @@ export class InProcessEvaluator implements IEvaluator {
    */
   private readonly evaluationFlagList?: string[];
   /**
-   * Kept solely to build the fallback evaluator. Holding the options again is deliberate: §16
-   * requires the fallback to authenticate and time out exactly as a normal remote evaluation does,
-   * and reusing the same options object is what makes that true by construction rather than by
-   * two code paths agreeing.
+   * Kept to build the fallback evaluator, and to read whether it is disabled. Holding the options
+   * again is deliberate: §16 requires the fallback to authenticate and time out exactly as a normal
+   * remote evaluation does, and reusing the same options object is what makes that true by
+   * construction rather than by two code paths agreeing.
    */
   private readonly options: GoFeatureFlagProviderOptions;
-  /** Built on the first fallback, so a deployment that never hits one pays nothing for it. */
+  /**
+   * Built on the first fallback, so a deployment that never hits one pays nothing for it. Never
+   * built when `disableRemoteFallback` is set.
+   */
   private fallbackEvaluator?: RemoteEvaluator;
 
   // Configuration state
@@ -550,6 +553,9 @@ export class InProcessEvaluator implements IEvaluator {
    * choice and it has a cost worth knowing: a persistently malformed flag turns every evaluation of
    * it into a network round trip. The warning log and the metadata stamp exist so that this is
    * diagnosable rather than invisible.
+   *
+   * Skipped entirely when `disableRemoteFallback` is set: the engine's error then stands, and no
+   * remote evaluator is built.
    * @param response - the raw engine response
    * @param flagKey - the flag being evaluated
    * @param evaluateRemotely - performs the typed remote call
@@ -560,7 +566,11 @@ export class InProcessEvaluator implements IEvaluator {
     flagKey: string,
     evaluateRemotely: (evaluator: RemoteEvaluator) => Promise<ResolutionDetails<T>>,
   ): Promise<ResolutionDetails<T> | undefined> {
-    if (!response.errorCode || !FALLBACK_ENGINE_ERROR_CODES.includes(response.errorCode)) {
+    if (
+      this.options.disableRemoteFallback ||
+      !response.errorCode ||
+      !FALLBACK_ENGINE_ERROR_CODES.includes(response.errorCode)
+    ) {
       return undefined;
     }
 

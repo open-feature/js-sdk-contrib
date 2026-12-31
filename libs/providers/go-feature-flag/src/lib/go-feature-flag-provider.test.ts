@@ -1161,6 +1161,74 @@ describe('GoFeatureFlagProvider', () => {
       expect(result).toEqual(want);
     });
 
+    describe('remote fallback', () => {
+      /** A context nested deeper than the engine accepts, so that the engine answers PARSE_ERROR. */
+      const contextTooDeepForTheEngine = () => {
+        let deeplyNested: Record<string, unknown> = { leaf: true };
+        for (let level = 0; level < 200; level++) {
+          deeplyNested = { child: deeplyNested };
+        }
+        return { ...DefaultEvaluationContext, deep: deeplyNested } as typeof DefaultEvaluationContext;
+      };
+
+      const ofrepCalls = () =>
+        fetchMock.mock.calls.filter(([input]) => {
+          const url = typeof input === 'string' ? input : (input as Request).url;
+          return url.includes('/ofrep/');
+        });
+
+      it('should answer an engine failure from the relay proxy by default', async () => {
+        fetchMock.mockResponseOnce(getConfigurationEndpointResult(), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+        fetchMock.mockResponseOnce(
+          JSON.stringify({
+            key: 'string_key',
+            value: 'from the relay proxy',
+            reason: 'TARGETING_MATCH',
+            variant: 'remote',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+
+        const provider = new GoFeatureFlagProvider({
+          endpoint: 'http://localhost:1031',
+          disableDataCollection: true,
+        });
+
+        await OpenFeature.setProviderAndWait(testClientName, provider);
+        const client = OpenFeature.getClient(testClientName);
+        const result = await client.getStringDetails('string_key', 'default', contextTooDeepForTheEngine());
+
+        expect(result.value).toBe('from the relay proxy');
+        expect(result.errorCode).toBeUndefined();
+        expect(ofrepCalls()).toHaveLength(1);
+      });
+
+      it('should return the default value and the engine error when disableRemoteFallback is set', async () => {
+        fetchMock.mockResponseOnce(getConfigurationEndpointResult(), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+
+        const provider = new GoFeatureFlagProvider({
+          endpoint: 'http://localhost:1031',
+          disableDataCollection: true,
+          disableRemoteFallback: true,
+        });
+
+        await OpenFeature.setProviderAndWait(testClientName, provider);
+        const client = OpenFeature.getClient(testClientName);
+        const result = await client.getStringDetails('string_key', 'default', contextTooDeepForTheEngine());
+
+        expect(result.value).toBe('default');
+        expect(result.reason).toBe('ERROR');
+        expect(result.errorCode).toBe(ErrorCode.PARSE_ERROR);
+        expect(ofrepCalls()).toHaveLength(0);
+      });
+    });
+
     it('Should use boolean default value if the flag is disabled', async () => {
       fetchMock.mockResponseOnce(getConfigurationEndpointResult(), {
         status: 200,

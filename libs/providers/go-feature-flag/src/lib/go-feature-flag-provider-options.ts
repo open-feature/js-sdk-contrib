@@ -50,6 +50,18 @@ export interface GoFeatureFlagProviderOptions {
   evaluationFlagList?: string[];
 
   /**
+   * Turns off the remote fallback of in-process evaluation.
+   *
+   * By default, when the evaluation engine fails to evaluate a flag (`PARSE_ERROR` or `GENERAL`),
+   * the provider asks the relay proxy to evaluate it instead. When true, the engine's error is
+   * returned to the caller without asking the relay proxy, so the caller gets its default value
+   * with that error code, and a flag evaluation never makes a network call. In-process evaluation
+   * only.
+   * @default false
+   */
+  disableRemoteFallback?: boolean;
+
+  /**
    * The interval for flushing data collection events in milliseconds.
    * @default 60000
    */
